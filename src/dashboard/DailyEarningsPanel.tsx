@@ -40,23 +40,11 @@ export function DailyEarningsPanel({
   const [boltVal, setBoltVal] = useState(boltInitial);
   const [saving, setSaving] = useState(false);
 
-  const currentVal = activeOperator === 'uber' ? uberVal : boltVal;
-
   const add = (amountPence: number) => {
     if (activeOperator === 'uber') {
       setUberVal(v => Math.max(0, v + amountPence));
     } else {
       setBoltVal(v => Math.max(0, v + amountPence));
-    }
-  };
-
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const num = parseFloat(e.target.value);
-    const val = (!isNaN(num) && num >= 0) ? Math.round(num * 100) : 0;
-    if (activeOperator === 'uber') {
-      setUberVal(val);
-    } else {
-      setBoltVal(val);
     }
   };
 
@@ -84,75 +72,86 @@ export function DailyEarningsPanel({
         <div className="v2-week-badge">Week {isoWeek(dashboard.today)}</div>
       </div>
 
-      {/* Operator Selector: Highlights which operator we are updating */}
+      {/* Operator Cards with direct input: Select to adjust with +/- buttons or type directly */}
       <div className="operator-selector-row">
-        <button 
-          type="button"
+        <div 
           onClick={() => setActiveOperator('uber')}
           className={`operator-tab-btn uber ${activeOperator === 'uber' ? 'active' : ''}`}
+          style={{ cursor: 'pointer' }}
         >
           <div className="operator-tab-top">
             <span style={{ fontSize: '16px' }}>🚗</span>
             <span className="operator-title">UBER</span>
+            {activeOperator === 'uber' && (
+              <span style={{ 
+                marginLeft: 'auto', 
+                fontSize: '10px', 
+                fontWeight: 800, 
+                color: '#2563eb', 
+                background: darkMode ? 'rgba(37,99,235,0.2)' : '#dbeafe', 
+                padding: '2px 6px', 
+                borderRadius: '4px' 
+              }}>ACTIVE</span>
+            )}
           </div>
-          <div className="operator-tab-amount">£{gbpFromPence(uberVal)}</div>
-        </button>
-
-        <button 
-          type="button"
-          onClick={() => setActiveOperator('bolt')}
-          className={`operator-tab-btn bolt ${activeOperator === 'bolt' ? 'active' : ''}`}
-        >
-          <div className="operator-tab-top">
-            <span style={{ fontSize: '16px' }}>⚡</span>
-            <span className="operator-title">BOLT</span>
-          </div>
-          <div className="operator-tab-amount">£{gbpFromPence(boltVal)}</div>
-        </button>
-      </div>
-
-      {/* Selected Operator Input Card */}
-      <div className="v2-pm-current-card" style={{ 
-        borderColor: activeOperator === 'uber' ? '#3b82f6' : '#10b981',
-        background: activeOperator === 'uber' 
-          ? (darkMode ? 'rgba(30, 58, 138, 0.25)' : '#eff6ff') 
-          : (darkMode ? 'rgba(6, 78, 59, 0.25)' : '#ecfdf5')
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <div style={{ 
-              fontSize: '12px', 
-              fontWeight: 800, 
-              letterSpacing: '0.06em', 
-              color: activeOperator === 'uber' ? (darkMode ? '#93c5fd' : '#1e40af') : (darkMode ? '#6ee7b7' : '#065f46'), 
-              textTransform: 'uppercase' 
-            }}>
-              {activeOperator === 'uber' ? '🚗 UBER' : '⚡ BOLT'} EARNINGS (TODAY)
-            </div>
-            <div style={{ fontSize: '11px', color: darkMode ? '#94a3b8' : '#64748b', marginTop: '2px' }}>
-              Amount earned from {activeOperator === 'uber' ? 'Uber' : 'Bolt'} today
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <span style={{ 
-              fontSize: '22px', 
-              fontWeight: 800, 
-              color: activeOperator === 'uber' ? '#2563eb' : '#059669' 
-            }}>£</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '6px' }}>
+            <span style={{ fontSize: '20px', fontWeight: 800, color: activeOperator === 'uber' ? '#2563eb' : (darkMode ? '#94a3b8' : '#64748b') }}>£</span>
             <input
               type="number"
               step="0.01"
               min="0"
-              value={(currentVal / 100).toFixed(2)}
-              onChange={handleInputChange}
+              value={(uberVal / 100).toFixed(2)}
+              onFocus={() => setActiveOperator('uber')}
+              onChange={(e) => {
+                const num = parseFloat(e.target.value);
+                setUberVal((!isNaN(num) && num >= 0) ? Math.round(num * 100) : 0);
+              }}
               className="v2-earnings-input"
-              style={{ width: '110px', fontWeight: 800 }}
+              style={{ width: '100%', fontSize: '18px', fontWeight: 800, padding: '4px 8px' }}
+            />
+          </div>
+        </div>
+
+        <div 
+          onClick={() => setActiveOperator('bolt')}
+          className={`operator-tab-btn bolt ${activeOperator === 'bolt' ? 'active' : ''}`}
+          style={{ cursor: 'pointer' }}
+        >
+          <div className="operator-tab-top">
+            <span style={{ fontSize: '16px' }}>⚡</span>
+            <span className="operator-title">BOLT</span>
+            {activeOperator === 'bolt' && (
+              <span style={{ 
+                marginLeft: 'auto', 
+                fontSize: '10px', 
+                fontWeight: 800, 
+                color: '#059669', 
+                background: darkMode ? 'rgba(5,150,105,0.2)' : '#d1fae5', 
+                padding: '2px 6px', 
+                borderRadius: '4px' 
+              }}>ACTIVE</span>
+            )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '6px' }}>
+            <span style={{ fontSize: '20px', fontWeight: 800, color: activeOperator === 'bolt' ? '#059669' : (darkMode ? '#94a3b8' : '#64748b') }}>£</span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={(boltVal / 100).toFixed(2)}
+              onFocus={() => setActiveOperator('bolt')}
+              onChange={(e) => {
+                const num = parseFloat(e.target.value);
+                setBoltVal((!isNaN(num) && num >= 0) ? Math.round(num * 100) : 0);
+              }}
+              className="v2-earnings-input"
+              style={{ width: '100%', fontSize: '18px', fontWeight: 800, padding: '4px 8px' }}
             />
           </div>
         </div>
       </div>
 
-      {/* Quick Adjustment Buttons for Active Operator */}
+      {/* Quick Adjustment Buttons for the selected operator */}
       <div className="v2-btn-grid">
         <button type="button" className="v2-btn-add" onClick={() => add(100)}>+£1</button>
         <button type="button" className="v2-btn-add" onClick={() => add(500)}>+£5</button>
