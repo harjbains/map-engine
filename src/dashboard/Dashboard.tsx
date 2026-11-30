@@ -60,87 +60,77 @@ export function TeslaUberDashboard({ dashboard, preview = false, onClose, onUpda
         </div>
 
       {(() => {
-  const pct = (dashboard.todayTargetPence || 0) > 0 ? Math.floor((dashboard.todayEarningsPence / dashboard.todayTargetPence!) * 100) : 0;
-  const hash = [...dashboard.today].reduce((acc, char) => acc + char.charCodeAt(0), 0) % 4;
-  let title = "LET'S GET STARTED";
-  let sub = "First milestone awaits";
+  const uberShift = dashboard.shifts.find(s => (s.shiftType === 'am' || (s as any).operator === 'uber') && s.date === dashboard.today);
+  const boltShift = dashboard.shifts.find(s => (s.shiftType === 'pm' || (s as any).operator === 'bolt') && s.date === dashboard.today);
+  const rawUber = Math.max(0, (uberShift?.endEarningsPence ?? 0) - (uberShift?.startEarningsPence ?? 0));
+  const rawBolt = Math.max(0, (boltShift?.endEarningsPence ?? 0) - (boltShift?.startEarningsPence ?? 0));
 
-  if (pct >= 100) {
-    const msgs = [
-      { title: "BONUS TIME!", sub: "Every extra £ counts" },
-      { title: "TARGET COMPLETE", sub: "You've earned your gold" },
-      { title: "GOLD UNLOCKED", sub: "Extra earnings unlocked" },
-      { title: "LEVEL COMPLETE", sub: "Another milestone achieved" }
-    ];
-    ({title, sub} = msgs[hash % msgs.length]);
-  } else if (pct >= 90) {
-    const msgs = [
-      { title: "SO CLOSE!", sub: "Nearly at your target" },
-      { title: "BONUS TIME AHEAD", sub: "One more milestone" },
-      { title: "THE FINISH LINE", sub: "Almost there" },
-      { title: "GOLD IN SIGHT", sub: "Your next level awaits" }
-    ];
-    ({title, sub} = msgs[hash % msgs.length]);
-  } else if (pct >= 75) {
-    const msgs = [
-      { title: "FINAL STRETCH", sub: "Target in sight" },
-      { title: "CLOSING IN", sub: "You're getting closer" },
-      { title: "ALMOST THERE", sub: "Keep the momentum" },
-      { title: "TARGET IN SIGHT", sub: "Bonus time awaits" }
-    ];
-    ({title, sub} = msgs[hash % msgs.length]);
-  } else if (pct >= 50) {
-    const msgs = [
-      { title: "HALFWAY THERE", sub: "Keep that momentum" },
-      { title: "LOOKING GOOD", sub: "Target getting closer" },
-      { title: "STAY IN THE GAME", sub: "Keep building your total" },
-      { title: "OVER HALFWAY", sub: "The next level awaits" }
-    ];
-    ({title, sub} = msgs[hash % msgs.length]);
-  } else if (pct >= 25) {
-    const msgs = [
-      { title: "NICE START", sub: "Keep building" },
-      { title: "MOMENTUM BUILDING", sub: "You're on your way" },
-      { title: "KEEP IT ROLLING", sub: "Next milestone awaits" },
-      { title: "FIND YOUR RHYTHM", sub: "Every £5 adds up" }
-    ];
-    ({title, sub} = msgs[hash % msgs.length]);
-  } else {
-    const msgs = [
-      { title: "LET'S GET STARTED", sub: "First milestone awaits" },
-      { title: "GAME ON", sub: "Every ride counts" },
-      { title: "BUILD MOMENTUM", sub: "The day is yours" },
-      { title: "FIRST STEPS", sub: "Get the ball rolling" }
-    ];
-    ({title, sub} = msgs[hash % msgs.length]);
-  }
+  // Default attribution: if no shifts recorded yet, attribute today's total to Uber
+  const todayUber = (rawUber === 0 && rawBolt === 0) ? dashboard.todayEarningsPence : rawUber;
+  const todayBolt = rawBolt;
 
-  const nextSquareTarget = Math.floor(dashboard.todayEarningsPence / 500) * 500 + 500;
-  const nextSquareAmount = nextSquareTarget - dashboard.todayEarningsPence;
-  const isBonus = pct >= 100;
+  const diff = dashboard.aheadBehindPence;
 
   return (
-    <section className="hero-panel" style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '16px', padding: '16px', width: '100%' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%' }}>
-        <div style={{ flex: 1 }}>
-          <div className="eyebrow" style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 600, letterSpacing: '0.05em' }}>TODAY</div>
-          <div className="hero-money" style={{ fontSize: '2.5rem', fontWeight: 800, color: '#197a48', lineHeight: 1 }}>{gbp(dashboard.todayEarningsPence)}</div>
-          <div className="target-line" style={{ color: '#64748b', fontSize: '0.8rem', marginTop: '4px' }}>{dashboard.todayTargetPence === null ? "No target planned" : `Target: ${gbp(dashboard.todayTargetPence)}`}</div>
-        </div>
-
-        <div style={{ flex: 1, textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', marginTop: '16px' }}>
-          <div style={{ background: '#dbeafe', color: '#3b82f6', padding: '6px 16px', borderRadius: '16px', fontSize: '0.9rem', fontWeight: 800, whiteSpace: 'nowrap', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{title}</div>
-          <div style={{ fontSize: '0.95rem', color: '#334155', marginTop: '6px', fontWeight: 600 }}>{sub}</div>
-        </div>
-
-        <div style={{ flex: 1, textAlign: 'right' }}>
-          <div className="eyebrow" style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 600, letterSpacing: '0.05em' }}>NEXT {isBonus ? "MILESTONE" : "SQUARE"}</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#0369a1', lineHeight: 1, marginTop: '4px' }}>{gbp(nextSquareAmount)}</div>
-          <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '4px' }}>Until {gbp(nextSquareTarget)}</div>
+    <section className="hero-panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', width: '100%', borderRadius: '12px', gap: '16px', flexWrap: 'wrap' }}>
+      <div>
+        <div className="eyebrow" style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.06em' }}>TODAY (ALL OPERATORS)</div>
+        <div className="hero-money" style={{ fontSize: '2.4rem', fontWeight: 900, color: '#10b981', lineHeight: 1.1, margin: '2px 0' }}>{gbp(dashboard.todayEarningsPence)}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px', fontSize: '0.82rem' }}>
+          <span style={{ color: darkMode ? '#94a3b8' : '#64748b' }}>
+            {dashboard.todayTargetPence === null ? "No target planned" : `Target: ${gbp(dashboard.todayTargetPence)}`}
+          </span>
+          {diff !== null && (
+            <span style={{ 
+              fontWeight: 700, 
+              padding: '2px 8px', 
+              borderRadius: '6px', 
+              fontSize: '0.75rem',
+              background: diff >= 0 ? (darkMode ? 'rgba(16,185,129,0.2)' : '#d1fae5') : (darkMode ? 'rgba(239,68,68,0.2)' : '#fee2e2'),
+              color: diff >= 0 ? '#10b981' : '#ef4444'
+            }}>
+              {diff >= 0 ? `+${gbp(diff)} ahead` : `-${gbp(Math.abs(diff))} behind`}
+            </span>
+          )}
         </div>
       </div>
-      <div style={{ marginTop: '-4px' }}>
-        <AnimatedProgressBar earningsPence={dashboard.todayEarningsPence} targetPence={dashboard.todayTargetPence || 0} forecastBand={dashboard.forecastBand || 'grey'} darkMode={darkMode} />
+
+      <div style={{ display: 'flex', gap: '10px' }}>
+        {/* Uber Card */}
+        <div style={{ 
+          display: 'flex', 
+          flexDirection: 'column', 
+          padding: '8px 14px', 
+          borderRadius: '10px', 
+          background: darkMode ? '#1e293b' : '#f1f5f9', 
+          border: darkMode ? '1px solid #334155' : '1px solid #cbd5e1',
+          minWidth: '95px'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', fontWeight: 800, color: darkMode ? '#93c5fd' : '#2563eb', letterSpacing: '0.05em' }}>
+            <span>🚗</span> UBER
+          </div>
+          <div style={{ fontSize: '1.25rem', fontWeight: 800, color: darkMode ? '#f8fafc' : '#0f172a', marginTop: '2px' }}>
+            {gbp(todayUber)}
+          </div>
+        </div>
+
+        {/* Bolt Card */}
+        <div style={{ 
+          display: 'flex', 
+          flexDirection: 'column', 
+          padding: '8px 14px', 
+          borderRadius: '10px', 
+          background: darkMode ? '#064e3b' : '#ecfdf5', 
+          border: darkMode ? '1px solid #059669' : '1px solid #6ee7b7',
+          minWidth: '95px'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', fontWeight: 800, color: '#059669', letterSpacing: '0.05em' }}>
+            <span>⚡</span> BOLT
+          </div>
+          <div style={{ fontSize: '1.25rem', fontWeight: 800, color: darkMode ? '#a7f3d0' : '#065f46', marginTop: '2px' }}>
+            {gbp(todayBolt)}
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -182,7 +172,7 @@ export function TeslaUberDashboard({ dashboard, preview = false, onClose, onUpda
         {onUpdate && <button type="button" onClick={onUpdate}>UPDATE EARNINGS</button>}
         {onMileage && <button type="button" onClick={onMileage}>BUSINESS MILES</button>}
         {onPlan && <button type="button" onClick={onPlan}>WEEKLY PLAN</button>}
-        {onShifts && <button type="button" onClick={onShifts}>SHIFT HISTORY</button>}
+        {onShifts && <button type="button" onClick={onShifts}>OPERATOR HISTORY</button>}
       </nav>
 
 

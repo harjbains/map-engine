@@ -58,22 +58,29 @@ export function ShiftHistoryPanel({ dashboard, darkMode, onClose, onUpdateShift,
   return (
     <div style={{ padding: '24px', background: bgPanel, borderRadius: '16px', color: textPrimary, maxWidth: '500px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px', maxHeight: '80vh', overflowY: 'auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 900 }}>Shift History</h2>
+        <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 900 }}>Operator Earnings History</h2>
         <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: textSecondary, fontSize: '24px', cursor: 'pointer' }}>✕</button>
       </div>
       
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {allShifts.length === 0 ? (
-          <div style={{ color: textSecondary, textAlign: 'center', padding: '32px 0' }}>No shifts recorded yet.</div>
+          <div style={{ color: textSecondary, textAlign: 'center', padding: '32px 0' }}>No operator records yet.</div>
         ) : (
           allShifts.map(shift => {
             const shiftEarnings = (shift.endEarningsPence ?? 0) - (shift.startEarningsPence ?? 0);
             const isEditing = editingId === shift.id;
+            const isBolt = shift.shiftType === 'pm' || (shift as any).operator === 'bolt';
+            const operatorName = isBolt ? 'BOLT' : 'UBER';
+            const operatorColor = isBolt ? '#059669' : '#2563eb';
+            const operatorIcon = isBolt ? '⚡' : '🚗';
 
             return (
               <div key={shift.id} style={{ padding: '16px', borderRadius: '12px', border: `1px solid ${borderCol}`, display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '18px' }}>
-                  <span style={{ textTransform: 'uppercase' }}>{shift.shiftType} SHIFT</span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: operatorColor }}>
+                    <span>{operatorIcon}</span>
+                    <span>{operatorName}</span>
+                  </span>
                   <span style={{ color: '#10b981' }}>£{(shiftEarnings / 100).toFixed(2)}</span>
                 </div>
                 
@@ -81,7 +88,7 @@ export function ShiftHistoryPanel({ dashboard, darkMode, onClose, onUpdateShift,
                   <div style={{ display: 'flex', gap: '8px', marginTop: '8px', flexDirection: 'column' }}>
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <div style={{ flex: 1 }}>
-                        <label style={{ fontSize: '12px', color: textSecondary }}>Shift Total (£)</label>
+                        <label style={{ fontSize: '12px', color: textSecondary }}>{operatorName} Total (£)</label>
                         <input type="number" step="0.01" value={amountPenceStr} onChange={e => setAmountPenceStr(e.target.value)} style={{ width: '100%', padding: '6px', borderRadius: '4px', border: `1px solid ${borderCol}`, background: 'transparent', color: textPrimary }} />
                       </div>
                     </div>

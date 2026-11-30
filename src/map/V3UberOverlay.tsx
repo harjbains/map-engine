@@ -45,53 +45,46 @@ export function V3UberOverlay({ dashboard, preview, onSaveTodayEarnings, onSaveM
             key={dashboard.today} 
             dashboard={dashboard} 
             onCancel={() => setModal(returnTo === "history" ? "history" : (returnTo === "closed" ? "closed" : "dashboard"))} 
-            onSave={async (shiftType, shiftVal, optionalOtherVal) => { 
+            onSave={async (uberVal, boltVal) => { 
               let updatedDash = dashboard;
 
-              const otherShiftType: 'am' | 'pm' = shiftType === 'pm' ? 'am' : 'pm';
-              if (optionalOtherVal !== undefined) {
-                const existingOther = updatedDash.shifts.find(s => s.shiftType === otherShiftType && s.date === updatedDash.today);
-                if (existingOther) {
-                  if (existingOther.status === 'active') {
-                    updatedDash = await onEndShift(existingOther.id, optionalOtherVal);
-                  } else if (onUpdateShift) {
-                    updatedDash = await onUpdateShift(existingOther.id, { endEarningsPence: optionalOtherVal, startEarningsPence: 0 });
-                  }
-                } else if (optionalOtherVal > 0) {
-                  const afterStart = await onStartShift(otherShiftType, 0);
-                  const newShift = afterStart.shifts.find(s => s.shiftType === otherShiftType && s.date === afterStart.today && s.status === 'active');
-                  if (newShift) {
-                    updatedDash = await onEndShift(newShift.id, optionalOtherVal);
-                  } else {
-                    updatedDash = afterStart;
-                  }
-                }
-              }
-
-              const existingShift = updatedDash.shifts.find(s => s.shiftType === shiftType && s.date === updatedDash.today);
-              if (existingShift) {
-                if (existingShift.status === 'active') {
-                  updatedDash = await onEndShift(existingShift.id, shiftVal);
+              // 1. Save Uber (mapped to shiftType 'am')
+              const existingUber = updatedDash.shifts.find(s => (s.shiftType === 'am' || (s as any).operator === 'uber') && s.date === updatedDash.today);
+              if (existingUber) {
+                if (existingUber.status === 'active') {
+                  updatedDash = await onEndShift(existingUber.id, uberVal);
                 } else if (onUpdateShift) {
-                  updatedDash = await onUpdateShift(existingShift.id, { endEarningsPence: shiftVal, startEarningsPence: 0 });
+                  updatedDash = await onUpdateShift(existingUber.id, { endEarningsPence: uberVal, startEarningsPence: 0 });
                 }
-              } else {
-                const afterStart = await onStartShift(shiftType, 0);
-                const newShift = afterStart.shifts.find(s => s.shiftType === shiftType && s.date === afterStart.today && s.status === 'active');
+              } else if (uberVal > 0) {
+                const afterStart = await onStartShift('am', 0);
+                const newShift = afterStart.shifts.find(s => s.shiftType === 'am' && s.date === afterStart.today && s.status === 'active');
                 if (newShift) {
-                  updatedDash = await onEndShift(newShift.id, shiftVal);
+                  updatedDash = await onEndShift(newShift.id, uberVal);
                 } else {
                   updatedDash = afterStart;
                 }
               }
-              
-              const amShift = updatedDash.shifts.find(s => s.shiftType === 'am' && s.date === updatedDash.today);
-              const pmShift = updatedDash.shifts.find(s => s.shiftType === 'pm' && s.date === updatedDash.today);
-              
-              const total = 
-                ((amShift?.endEarningsPence ?? 0) - (amShift?.startEarningsPence ?? 0)) + 
-                ((pmShift?.endEarningsPence ?? 0) - (pmShift?.startEarningsPence ?? 0));
 
+              // 2. Save Bolt (mapped to shiftType 'pm')
+              const existingBolt = updatedDash.shifts.find(s => (s.shiftType === 'pm' || (s as any).operator === 'bolt') && s.date === updatedDash.today);
+              if (existingBolt) {
+                if (existingBolt.status === 'active') {
+                  updatedDash = await onEndShift(existingBolt.id, boltVal);
+                } else if (onUpdateShift) {
+                  updatedDash = await onUpdateShift(existingBolt.id, { endEarningsPence: boltVal, startEarningsPence: 0 });
+                }
+              } else if (boltVal > 0) {
+                const afterStart = await onStartShift('pm', 0);
+                const newShift = afterStart.shifts.find(s => s.shiftType === 'pm' && s.date === afterStart.today && s.status === 'active');
+                if (newShift) {
+                  updatedDash = await onEndShift(newShift.id, boltVal);
+                } else {
+                  updatedDash = afterStart;
+                }
+              }
+
+              const total = uberVal + boltVal;
               await onSaveTodayEarnings(total);
               setModal("closed"); 
               if (returnTo === "closed") onChangeDate?.(null); 

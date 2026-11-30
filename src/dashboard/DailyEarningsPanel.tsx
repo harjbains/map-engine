@@ -19,75 +19,49 @@ export function DailyEarningsPanel({
 }: { 
   dashboard: UberDashboard; 
   onCancel: () => void; 
-  onSave: (shiftType: 'am' | 'pm', previewPence: number, optionalOtherVal?: number) => Promise<void>; 
+  onSave: (uberPence: number, boltPence: number) => Promise<void>; 
   darkMode?: boolean 
 }) {
   const todayPlan = dashboard.days.find(d => d.date === dashboard.today);
-  const amTarget = todayPlan?.amTargetPence ?? 0;
-  const pmTarget = todayPlan?.pmTargetPence ?? 0;
+  const todayTarget = dashboard.todayTargetPence ?? ((todayPlan?.amTargetPence ?? 0) + (todayPlan?.pmTargetPence ?? 0));
   
-  const amShift = dashboard.shifts.find(s => s.shiftType === 'am' && s.date === dashboard.today);
-  const pmShift = dashboard.shifts.find(s => s.shiftType === 'pm' && s.date === dashboard.today);
+  const uberShift = dashboard.shifts.find(s => (s.shiftType === 'am' || (s as any).operator === 'uber') && s.date === dashboard.today);
+  const boltShift = dashboard.shifts.find(s => (s.shiftType === 'pm' || (s as any).operator === 'bolt') && s.date === dashboard.today);
   
-  const amInitial = Math.max(0, (amShift?.endEarningsPence ?? 0) - (amShift?.startEarningsPence ?? 0));
-  const pmInitial = Math.max(0, (pmShift?.endEarningsPence ?? 0) - (pmShift?.startEarningsPence ?? 0));
+  const rawUber = uberShift ? Math.max(0, (uberShift.endEarningsPence ?? 0) - (uberShift.startEarningsPence ?? 0)) : 0;
+  const rawBolt = boltShift ? Math.max(0, (boltShift.endEarningsPence ?? 0) - (boltShift.startEarningsPence ?? 0)) : 0;
 
-  // Default to AM, unless AM is completed and PM is not, or PM is already active
-  const defaultShift = (amInitial > 0 && pmInitial === 0) ? 'pm' : (pmInitial > 0 ? 'pm' : 'am');
+  // Default attribution: if no shifts recorded yet, attribute today's existing total to Uber
+  const uberInitial = (uberShift || boltShift) ? rawUber : dashboard.todayEarningsPence;
+  const boltInitial = rawBolt;
 
-  const [shiftType, setShiftType] = useState<'am' | 'pm'>(defaultShift);
-  const [amVal, setAmVal] = useState(amInitial);
-  
-  // Current total on the Uber app: starts at (AM earnings + PM earnings)
-  const [pmCurrentTotal, setPmCurrentTotal] = useState(amInitial + pmInitial);
+  const [activeOperator, setActiveOperator] = useState<'uber' | 'bolt'>('uber');
+  const [uberVal, setUberVal] = useState(uberInitial);
+  const [boltVal, setBoltVal] = useState(boltInitial);
+  const [saving, setSaving] = useState(false);
 
-  // Evening shift total is automatically calculated: Current Total - Morning Shift
-  const pmEveVal = Math.max(0, pmCurrentTotal - amVal);
+  const currentVal = activeOperator === 'uber' ? uberVal : boltVal;
 
   const add = (amountPence: number) => {
-    if (shiftType === 'am') {
-      setAmVal(v => {
-        const next = Math.max(0, v + amountPence);
-        setPmCurrentTotal(tot => Math.max(next, tot + (next - v)));
-        return next;
-      });
+    if (activeOperator === 'uber') {
+      setUberVal(v => Math.max(0, v + amountPence));
     } else {
-      setPmCurrentTotal(v => Math.max(amVal, v + amountPence));
+      setBoltVal(v => Math.max(0, v + amountPence));
     }
   };
 
-  const handleAmInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const num = parseFloat(e.target.value);
-    if (!isNaN(num) && num >= 0) {
-      const next = Math.round(num * 100);
-      setAmVal(next);
-      setPmCurrentTotal(tot => Math.max(next, tot + (next - amVal)));
-    } else if (e.target.value === '') {
-      setAmVal(0);
+    const val = (!isNaN(num) && num >= 0) ? Math.round(num * 100) : 0;
+    if (activeOperator === 'uber') {
+      setUberVal(val);
+    } else {
+      setBoltVal(val);
     }
   };
 
-  const handlePmCurrentTotalChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const num = parseFloat(e.target.value);
-    if (!isNaN(num) && num >= 0) {
-      setPmCurrentTotal(Math.round(num * 100));
-    } else if (e.target.value === '') {
-      setPmCurrentTotal(amVal);
-    }
-  };
-
-  const handlePmEveValChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const num = parseFloat(e.target.value);
-    if (!isNaN(num) && num >= 0) {
-      setPmCurrentTotal(amVal + Math.round(num * 100));
-    } else if (e.target.value === '') {
-      setPmCurrentTotal(amVal);
-    }
-  };
-
-  const currentVal = shiftType === 'am' ? amVal : pmEveVal;
-  const target = shiftType === 'am' ? amTarget : pmTarget;
-  const diff = currentVal - target;
+  const dayTotal = uberVal + boltVal;
+  const diff = dayTotal - todayTarget;
 
   return (
     <div className={`v2-earnings-modal ${darkMode ? "dark" : ""}`}>
@@ -110,157 +84,131 @@ export function DailyEarningsPanel({
         <div className="v2-week-badge">Week {isoWeek(dashboard.today)}</div>
       </div>
 
-      <div style={{ display: 'flex', gap: '8px', margin: '4px 0 8px 0' }}>
+      {/* Operator Selector: Highlights which operator we are updating */}
+      <div className="operator-selector-row">
         <button 
-          onClick={() => setShiftType('am')}
-          style={{ flex: 1, padding: '10px', borderRadius: '8px', border: shiftType === 'am' ? '2px solid #3b82f6' : (darkMode ? '1px solid #334155' : '1px solid #cbd5e1'), background: shiftType === 'am' ? (darkMode ? '#1e3a8a' : '#eff6ff') : 'transparent', color: darkMode ? '#f8fafc' : '#0f172a', fontWeight: 'bold', cursor: 'pointer' }}
+          type="button"
+          onClick={() => setActiveOperator('uber')}
+          className={`operator-tab-btn uber ${activeOperator === 'uber' ? 'active' : ''}`}
         >
-          AM Shift (Morning)
+          <div className="operator-tab-top">
+            <span style={{ fontSize: '16px' }}>🚗</span>
+            <span className="operator-title">UBER</span>
+          </div>
+          <div className="operator-tab-amount">£{gbpFromPence(uberVal)}</div>
         </button>
+
         <button 
-          onClick={() => setShiftType('pm')}
-          style={{ flex: 1, padding: '10px', borderRadius: '8px', border: shiftType === 'pm' ? '2px solid #3b82f6' : (darkMode ? '1px solid #334155' : '1px solid #cbd5e1'), background: shiftType === 'pm' ? (darkMode ? '#1e3a8a' : '#eff6ff') : 'transparent', color: darkMode ? '#f8fafc' : '#0f172a', fontWeight: 'bold', cursor: 'pointer' }}
+          type="button"
+          onClick={() => setActiveOperator('bolt')}
+          className={`operator-tab-btn bolt ${activeOperator === 'bolt' ? 'active' : ''}`}
         >
-          PM Shift (Evening)
+          <div className="operator-tab-top">
+            <span style={{ fontSize: '16px' }}>⚡</span>
+            <span className="operator-title">BOLT</span>
+          </div>
+          <div className="operator-tab-amount">£{gbpFromPence(boltVal)}</div>
         </button>
       </div>
 
-      {shiftType === 'am' ? (
-        <div className="v2-status-box">
-          <div className="v2-status-left">
-            <div className="v2-status-label">MORNING (AM) EARNINGS</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', margin: '4px 0' }}>
-              <span style={{ fontSize: '24px', fontWeight: 800, color: '#047857' }}>£</span>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={(amVal / 100).toFixed(2)}
-                onChange={handleAmInputChange}
-                className="v2-earnings-input"
-              />
+      {/* Selected Operator Input Card */}
+      <div className="v2-pm-current-card" style={{ 
+        borderColor: activeOperator === 'uber' ? '#3b82f6' : '#10b981',
+        background: activeOperator === 'uber' 
+          ? (darkMode ? 'rgba(30, 58, 138, 0.25)' : '#eff6ff') 
+          : (darkMode ? 'rgba(6, 78, 59, 0.25)' : '#ecfdf5')
+      }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <div style={{ 
+              fontSize: '12px', 
+              fontWeight: 800, 
+              letterSpacing: '0.06em', 
+              color: activeOperator === 'uber' ? (darkMode ? '#93c5fd' : '#1e40af') : (darkMode ? '#6ee7b7' : '#065f46'), 
+              textTransform: 'uppercase' 
+            }}>
+              {activeOperator === 'uber' ? '🚗 UBER' : '⚡ BOLT'} EARNINGS (TODAY)
             </div>
-            <div className="v2-status-sub">Target for AM: £{gbpFromPence(amTarget)}</div>
-          </div>
-          <div className="v2-status-divider"></div>
-          <div className="v2-status-right">
-            <div className="v2-status-label">Difference</div>
-            <div className={`v2-status-diff ${diff >= 0 ? "positive" : "negative"}`}>
-              {diff < 0 ? "-" : "+"}£{gbpFromPence(Math.abs(diff))}
-            </div>
-            <div className={`v2-status-sub ${diff >= 0 ? "positive-text" : "negative-text"}`}>
-              {diff >= 0 ? "Ahead of target" : "Behind target"}
+            <div style={{ fontSize: '11px', color: darkMode ? '#94a3b8' : '#64748b', marginTop: '2px' }}>
+              Amount earned from {activeOperator === 'uber' ? 'Uber' : 'Bolt'} today
             </div>
           </div>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {/* Current Running Total Card (what driver sees on Uber app) */}
-          <div className="v2-pm-current-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <div style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', color: '#0284c7', textTransform: 'uppercase' }}>
-                  Current Total (Uber App)
-                </div>
-                <div style={{ fontSize: '11px', color: darkMode ? '#94a3b8' : '#64748b', marginTop: '2px' }}>
-                  Running total shown on your Uber screen
-                </div>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ fontSize: '20px', fontWeight: 800, color: '#0284c7' }}>£</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={(pmCurrentTotal / 100).toFixed(2)}
-                  onChange={handlePmCurrentTotalChange}
-                  className="v2-earnings-input"
-                  style={{ width: '110px' }}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Breakdown & Evening Shift Calculation */}
-          <div className="v2-status-box">
-            <div className="v2-status-left">
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: darkMode ? '#94a3b8' : '#64748b', marginBottom: '2px' }}>
-                <span>Current Total:</span>
-                <span style={{ fontWeight: 700 }}>£{gbpFromPence(pmCurrentTotal)}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#ef4444', marginBottom: '6px' }}>
-                <span>Morning Shift (deducted):</span>
-                <span style={{ fontWeight: 700 }}>-£{gbpFromPence(amVal)}</span>
-              </div>
-              
-              <div style={{ borderTop: darkMode ? '1px solid #334155' : '1px solid #bae6fd', paddingTop: '6px' }}>
-                <div className="v2-status-label" style={{ fontWeight: 800, color: darkMode ? '#f8fafc' : '#0f172a' }}>
-                  EVENING SHIFT TOTAL
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', margin: '2px 0' }}>
-                  <span style={{ fontSize: '24px', fontWeight: 800, color: '#047857' }}>£</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={(pmEveVal / 100).toFixed(2)}
-                    onChange={handlePmEveValChange}
-                    className="v2-earnings-input"
-                    style={{ color: '#047857', fontWeight: 800 }}
-                  />
-                </div>
-                <div className="v2-status-sub">Target for PM: £{gbpFromPence(pmTarget)}</div>
-              </div>
-            </div>
-
-            <div className="v2-status-divider"></div>
-
-            <div className="v2-status-right">
-              <div className="v2-status-label">PM Difference</div>
-              <div className={`v2-status-diff ${diff >= 0 ? "positive" : "negative"}`}>
-                {diff < 0 ? "-" : "+"}£{gbpFromPence(Math.abs(diff))}
-              </div>
-              <div className={`v2-status-sub ${diff >= 0 ? "positive-text" : "negative-text"}`}>
-                {diff >= 0 ? "Ahead of target" : "Behind target"}
-              </div>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span style={{ 
+              fontSize: '22px', 
+              fontWeight: 800, 
+              color: activeOperator === 'uber' ? '#2563eb' : '#059669' 
+            }}>£</span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={(currentVal / 100).toFixed(2)}
+              onChange={handleInputChange}
+              className="v2-earnings-input"
+              style={{ width: '110px', fontWeight: 800 }}
+            />
           </div>
         </div>
-      )}
+      </div>
 
-      {/* Quick Adjustment Buttons */}
+      {/* Quick Adjustment Buttons for Active Operator */}
       <div className="v2-btn-grid">
-        <button className="v2-btn-add" onClick={() => add(100)}>+£1</button>
-        <button className="v2-btn-add" onClick={() => add(500)}>+£5</button>
-        <button className="v2-btn-add" onClick={() => add(1000)}>+£10</button>
-        <button className="v2-btn-add" onClick={() => add(2000)}>+£20</button>
+        <button type="button" className="v2-btn-add" onClick={() => add(100)}>+£1</button>
+        <button type="button" className="v2-btn-add" onClick={() => add(500)}>+£5</button>
+        <button type="button" className="v2-btn-add" onClick={() => add(1000)}>+£10</button>
+        <button type="button" className="v2-btn-add" onClick={() => add(2000)}>+£20</button>
         
-        <button className="v2-btn-sub" onClick={() => add(-100)}>-£1</button>
-        <button className="v2-btn-sub" onClick={() => add(-500)}>-£5</button>
-        <button className="v2-btn-sub" onClick={() => add(-1000)}>-£10</button>
-        <button className="v2-btn-sub" onClick={() => add(-2000)}>-£20</button>
+        <button type="button" className="v2-btn-sub" onClick={() => add(-100)}>-£1</button>
+        <button type="button" className="v2-btn-sub" onClick={() => add(-500)}>-£5</button>
+        <button type="button" className="v2-btn-sub" onClick={() => add(-1000)}>-£10</button>
+        <button type="button" className="v2-btn-sub" onClick={() => add(-2000)}>-£20</button>
+      </div>
+
+      {/* Combined Day Status Box */}
+      <div className="v2-status-box">
+        <div className="v2-status-left">
+          <div className="v2-status-label">DAY TOTAL (ALL OPERATORS)</div>
+          <div style={{ fontSize: '26px', fontWeight: 800, color: '#10b981', margin: '2px 0' }}>
+            £{gbpFromPence(dayTotal)}
+          </div>
+          <div className="v2-status-sub">
+            Target for Day: £{gbpFromPence(todayTarget)}
+          </div>
+        </div>
+        <div className="v2-status-divider"></div>
+        <div className="v2-status-right">
+          <div className="v2-status-label">Difference</div>
+          <div className={`v2-status-diff ${diff >= 0 ? "positive" : "negative"}`}>
+            {diff < 0 ? "-" : "+"}£{gbpFromPence(Math.abs(diff))}
+          </div>
+          <div className={`v2-status-sub ${diff >= 0 ? "positive-text" : "negative-text"}`}>
+            {diff >= 0 ? "Ahead of target" : "Behind target"}
+          </div>
+        </div>
       </div>
 
       <div style={{ textAlign: 'center', fontSize: '12px', color: darkMode ? '#94a3b8' : '#64748b' }}>
-        Day Total: <strong>£{gbpFromPence(amVal + (shiftType === 'pm' ? pmEveVal : pmInitial))}</strong>
-        {amVal > 0 && <span> (Morning: £{gbpFromPence(amVal)} + Evening: £{gbpFromPence(shiftType === 'pm' ? pmEveVal : pmInitial)})</span>}
+        Day Total: <strong>£{gbpFromPence(dayTotal)}</strong>
+        <span> (Uber: £{gbpFromPence(uberVal)} + Bolt: £{gbpFromPence(boltVal)})</span>
       </div>
 
       <div className="v2-action-row">
-        <button className="v2-btn-cancel" onClick={onCancel}>CANCEL</button>
+        <button type="button" className="v2-btn-cancel" onClick={onCancel} disabled={saving}>CANCEL</button>
         <button 
+          type="button"
           className="v2-btn-save" 
-          onClick={() => {
-            if (shiftType === 'am') {
-              onSave('am', amVal, pmEveVal);
-            } else {
-              onSave('pm', pmEveVal, amVal);
+          disabled={saving}
+          onClick={async () => {
+            setSaving(true);
+            try {
+              await onSave(uberVal, boltVal);
+            } finally {
+              setSaving(false);
             }
           }}
         >
-          {shiftType === 'am' 
-            ? `SAVE AM EARNINGS (£${gbpFromPence(amVal)})` 
-            : `SAVE EVENING SHIFT (£${gbpFromPence(pmEveVal)})`}
+          {saving ? "SAVING..." : `SAVE EARNINGS (£${gbpFromPence(dayTotal)})`}
         </button>
       </div>
     </div>
