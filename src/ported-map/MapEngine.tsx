@@ -221,9 +221,10 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
           const next = {
             ...DEFAULT_SETTINGS,
             ...parsed,
-          } as Settings & { mapStyle?: unknown; atlasMode?: unknown };
+          } as Settings & { mapStyle?: unknown; atlasMode?: unknown; xmasTheme?: unknown };
           delete next.mapStyle;
           delete next.atlasMode;
+          delete next.xmasTheme;
           setSettings(next);
           settingsRef.current = next;
           setIs3d(next.default3d);
@@ -1219,7 +1220,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   };
 
   return (
-    <main className={`drive-shell ${settings.darkMode ? "classic-dark dark" : "classic"}${settings.xmasTheme ? " xmas-theme" : ""}${dashboard ? " uber-active" : ""}`}>
+    <main className={`drive-shell ${settings.darkMode ? "classic-dark dark" : "classic"}${dashboard ? " uber-active" : ""}`}>
       <div ref={mapNode} className="map-surface" aria-label="Live Map Engine road map" />
       <div ref={vehicleElementRef} className="vehicle-map-marker" aria-label="Vehicle position" hidden={!fix} />
       <MapHeader
