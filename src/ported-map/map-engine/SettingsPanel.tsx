@@ -1,4 +1,4 @@
-import type { AverageSpeedZoneColor, InstallPromptEvent, OfflinePack, SafetyOverlayToggleKey, Settings } from "./config";
+import { MAP_INTERFACES, type AverageSpeedZoneColor, type InstallPromptEvent, type OfflinePack, type SafetyOverlayToggleKey, type Settings } from "./config";
 import { AVERAGE_SPEED_ZONE_PALETTES } from "./safety-layers";
 
 type ToggleableSettingKey =
@@ -82,6 +82,39 @@ export function SettingsPanel({ settings, offlinePack, packRadius, packProgress,
       <aside className="settings-panel" aria-label="Map settings">
         <div className="settings-heading"><div><span>MAP ENGINE</span><h2>Settings</h2></div><button onClick={onClose} aria-label="Close settings">×</button></div>
         <div className="settings-scroll">
+          <section className="settings-group map-interface-group">
+            <div className="group-title-row">
+              <div>
+                <h3>Map interface</h3>
+                <p>Switch map colours, typography, and driving interface style.</p>
+              </div>
+            </div>
+            <div className="map-interface-options" role="radiogroup" aria-label="Map interface style">
+              {MAP_INTERFACES.map((option) => {
+                const selected = settings.mapInterface === option.id;
+                const swatch = settings.darkMode ? option.swatches.night : option.swatches.day;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={`map-interface-card map-interface-card-${option.id}${selected ? " selected" : ""}`}
+                    onClick={() => onBatchSettings({ mapInterface: option.id })}
+                  >
+                    <span className="map-interface-preview" style={{ background: swatch.land }} aria-hidden="true">
+                      <i className="preview-water" style={{ background: swatch.water }} />
+                      <i className="preview-road" style={{ background: swatch.road }} />
+                      <i className="preview-route" style={{ background: swatch.accent }} />
+                    </span>
+                    <strong>{option.label}</strong>
+                    <span>{option.subtitle}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
           <section className="settings-group">
             <div className="group-title-row">
               <div>

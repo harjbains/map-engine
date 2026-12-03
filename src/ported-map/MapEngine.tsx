@@ -16,10 +16,10 @@ import { SettingsPanel } from "./map-engine/SettingsPanel";
 import { V3UberOverlay } from "../map/V3UberOverlay";
 import type { UberDashboard, WeeklySummary } from "../uber/types";
 import type { EarningsTransition } from "../uber/milestones";
-import { DEFAULT_SETTINGS, DEFAULT_START, ROUTE_TIMEOUT_MS, STORAGE_KEYS, type ActiveRoute, type Destination, type DestinationFavourites, type InstallPromptEvent, type OfflinePack, type Settings, type VehicleFix } from "./map-engine/config";
+import { DEFAULT_SETTINGS, DEFAULT_START, ROUTE_TIMEOUT_MS, STORAGE_KEYS, normalizeMapInterface, type ActiveRoute, type Destination, type DestinationFavourites, type InstallPromptEvent, type OfflinePack, type Settings, type VehicleFix } from "./map-engine/config";
 import { bearingBetween, distanceFromRouteMetres, distanceKm, followZoomTarget, getAreaViewActive, headingDifference, liveRouteProgress, mapCentre, matchesRoadOfTravel, nearestLocality, nearestNamedRoad, positionVehicleMarker, roadFeatureLabel, subscribeAreaView, toggleAreaView, vehicleScreenOffset } from "./map-engine/map-navigation";
 import { applyTrafficSensitivity, collapseAttributionControl, ensureRouteLayers, ensureTrafficLayer, formatMiles, setAreaViewMode, setRouteData, setTrafficVisibility, trafficSensitivityThresholds, waitForMapStyle } from "./map-engine/map-routing-layers";
-import { applyMapTheme } from "./map-engine/map-theme";
+import { applyMapTheme, getBrowserThemeColor, ROUTE_THEME_COLORS } from "./map-engine/map-theme";
 import { ensurePostcodeLayers, postcodeGroupBounds, setPostcodeOverlay } from "./map-engine/postcode-layers";
 import { activeAverageSpeedZoneNearPoint, applySafetyLayerVisibility, ensureSafetyLayers, mergeSafetyData, setSafetyData, speedLimitNearPoint } from "./map-engine/safety-layers";
 import { useTraffic } from "./map-engine/useTraffic";
@@ -67,7 +67,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   const smoothedRef = useRef<{ lat: number | null; lon: number | null; speed: number | null; bearing: number | null }>({ lat: null, lon: null, speed: null, bearing: null });
   const settingsRef = useRef(DEFAULT_SETTINGS);
   const styleEpochRef = useRef(0);
-  const themeKeyRef = useRef<number | null>(null);
+  const themeKeyRef = useRef<string | null>(null);
   const followRef = useRef(false);
   const is3dRef = useRef(true);
   const abortPackRef = useRef<AbortController | null>(null);
@@ -202,10 +202,10 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   const reapplyMapTheme = useCallback(() => {
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded()) return;
-    const key = styleEpochRef.current * 2 + (settingsRef.current.darkMode ? 1 : 0);
+    const key = `${styleEpochRef.current}:${settingsRef.current.mapInterface}:${settingsRef.current.darkMode ? "night" : "day"}`;
     if (themeKeyRef.current === key) return;
     themeKeyRef.current = key;
-    applyMapTheme(map, settingsRef.current.darkMode);
+    applyMapTheme(map, settingsRef.current.darkMode, settingsRef.current.mapInterface);
   }, []);
 
   useEffect(() => {
@@ -221,6 +221,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
           const next = {
             ...DEFAULT_SETTINGS,
             ...parsed,
+            mapInterface: normalizeMapInterface(parsed.mapInterface),
           } as Settings & { mapStyle?: unknown; atlasMode?: unknown; xmasTheme?: unknown };
           delete next.mapStyle;
           delete next.atlasMode;
@@ -276,6 +277,8 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
 
   useEffect(() => {
     settingsRef.current = settings;
+    const metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.content = getBrowserThemeColor(settings.darkMode, settings.mapInterface);
     const map = mapRef.current;
     if (map) {
       applyTrafficSensitivity(map, settings.trafficSensitivity);
@@ -992,10 +995,15 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       const map = mapRef.current;
       if (!map) throw new Error("The map is not available.");
       await waitForMapStyle(map, controller.signal);
-      ensureRouteLayers(map);
+      ensureRouteLayers(map, ROUTE_THEME_COLORS[settingsRef.current.mapInterface][settingsRef.current.darkMode ? "night" : "day"]);
       setRouteData(map, route);
       destinationMarkerRef.current?.remove();
-      destinationMarkerRef.current = new maplibregl.Marker({ color: "#d9413b" })
+      const pinColor = settingsRef.current.mapInterface === "google"
+        ? "#ea4335"
+        : settingsRef.current.mapInterface === "uber"
+          ? (settingsRef.current.darkMode ? "#276ef1" : "#000000")
+          : "#d9413b";
+      destinationMarkerRef.current = new maplibregl.Marker({ color: pinColor })
         .setLngLat([destination.longitude, destination.latitude])
         .addTo(map);
       setActiveRoute({ ...route, destination });
@@ -1219,8 +1227,12 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     return feet < 1_000 ? `${Math.max(10, Math.round(feet / 10) * 10)} ft` : `${(metres / 1609.344).toFixed(1)} mi`;
   };
 
+  const shellInterfaceClass = settings.mapInterface === "classic"
+    ? (settings.darkMode ? "iface-classic classic-dark dark" : "iface-classic classic")
+    : `iface-${settings.mapInterface}${settings.darkMode ? " dark" : ""}`;
+
   return (
-    <main className={`drive-shell ${settings.darkMode ? "classic-dark dark" : "classic"}${dashboard ? " uber-active" : ""}`}>
+    <main className={`drive-shell ${shellInterfaceClass}${dashboard ? " uber-active" : ""}`}>
       <div ref={mapNode} className="map-surface" aria-label="Live Map Engine road map" />
       <div ref={vehicleElementRef} className="vehicle-map-marker" aria-label="Vehicle position" hidden={!fix} />
       <MapHeader

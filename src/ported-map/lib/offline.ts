@@ -49,6 +49,7 @@ export async function buildOfflineUrls(centre: Point, radiusKm: number): Promise
   return [
     TILEJSON_URL,
     "https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/0-255.pbf",
+    "https://tiles.openfreemap.org/fonts/Noto%20Sans%20Bold/0-255.pbf",
     ...urls,
   ];
 }
@@ -94,7 +95,7 @@ export async function downloadOfflinePack(
     // Keep the usable base-map download when a public safety-data endpoint is temporarily unavailable.
   }
   onProgress(totalFiles, totalFiles);
-  return { centre, radiusKm, tiles: urls.length - 2, downloadedAt: new Date().toISOString(), safetyIncluded };
+  return { centre, radiusKm, tiles: urls.length - 3, downloadedAt: new Date().toISOString(), safetyIncluded };
 }
 
 export async function clearOfflinePack() {

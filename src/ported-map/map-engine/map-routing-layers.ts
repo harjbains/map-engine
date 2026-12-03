@@ -214,7 +214,10 @@ export function waitForMapStyle(map: maplibregl.Map, signal: AbortSignal, timeou
   });
 }
 
-export function ensureRouteLayers(map: maplibregl.Map) {
+export function ensureRouteLayers(
+  map: maplibregl.Map,
+  colors: { casing: string; line: string } = { casing: "#f7f4ff", line: "#6844e4" },
+) {
   if (!map.getSource("active-route")) map.addSource("active-route", { type: "geojson", data: EMPTY_ROUTE_DATA as never });
   const before = map.getLayer("road-name") ? "road-name" : undefined;
   if (!map.getLayer("active-route-casing")) {
@@ -223,7 +226,7 @@ export function ensureRouteLayers(map: maplibregl.Map) {
       type: "line",
       source: "active-route",
       layout: { "line-cap": "round", "line-join": "round" },
-      paint: { "line-color": "#f7f4ff", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 9, 14, 14, 18, 21], "line-opacity": 0.96 },
+      paint: { "line-color": colors.casing, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 9, 14, 14, 18, 21], "line-opacity": 0.96 },
     }, before);
   }
   if (!map.getLayer("active-route-line")) {
@@ -232,7 +235,7 @@ export function ensureRouteLayers(map: maplibregl.Map) {
       type: "line",
       source: "active-route",
       layout: { "line-cap": "round", "line-join": "round" },
-      paint: { "line-color": "#6844e4", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5.5, 14, 9, 18, 15], "line-opacity": 0.94 },
+      paint: { "line-color": colors.line, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5.5, 14, 9, 18, 15], "line-opacity": 0.94 },
     }, before);
   }
 }

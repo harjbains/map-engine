@@ -1,0 +1,1673 @@
+/* ==========================================================================
+   Map Interface Selector (Settings) + Authentic Google Maps & Uber Mapping UI
+   ========================================================================== */
+
+/* ---- Settings: Map Interface 3-way selector ---- */
+.map-interface-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.map-interface-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 7px 7px 9px;
+  border: 1.5px solid #c5c9c7;
+  border-radius: 11px;
+  background: #ecece6;
+  color: #1f2b31;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.map-interface-card:hover {
+  transform: translateY(-1px);
+}
+
+.map-interface-card.selected {
+  border-color: #3179b9;
+  background: #e0edf5;
+  box-shadow: inset 0 0 0 1px rgba(49, 121, 185, 0.22);
+}
+
+.map-interface-card strong {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-interface-card > span:last-child {
+  font-size: 9.5px;
+  line-height: 1.2;
+  color: #647279;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-interface-preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 36px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.map-interface-preview .preview-water {
+  position: absolute;
+  right: -4px;
+  bottom: -6px;
+  width: 44%;
+  height: 60%;
+  border-radius: 50% 0 0 0;
+  display: block;
+}
+
+.map-interface-preview .preview-road {
+  position: absolute;
+  left: -10%;
+  top: 44%;
+  width: 120%;
+  height: 6px;
+  transform: rotate(-16deg);
+  display: block;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16);
+}
+
+.map-interface-preview .preview-route {
+  position: absolute;
+  left: 24%;
+  top: -10%;
+  width: 5px;
+  height: 125%;
+  transform: rotate(22deg);
+  display: block;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45);
+}
+
+.drive-shell.dark .map-interface-card {
+  border-color: #303e45;
+  background: #192227;
+  color: #e4ecef;
+}
+
+.drive-shell.dark .map-interface-card.selected {
+  border-color: #4a92cc;
+  background: #172b38;
+  box-shadow: inset 0 0 0 1px rgba(92, 170, 244, 0.22);
+}
+
+.drive-shell.dark .map-interface-card > span:last-child {
+  color: #8c9ca3;
+}
+
+.drive-shell.dark .map-interface-preview {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* ==========================================================================
+   GOOGLE MAPS INTERFACE (Day + Night)
+   Authentic Google Maps Material 3 typography (Roboto), sizing & colour scheme
+   ========================================================================== */
+.drive-shell.iface-google {
+  font-family: "Roboto", Arial, Helvetica, sans-serif;
+  background: #f1f3f4;
+  color: #202124;
+  -webkit-font-smoothing: antialiased;
+}
+
+.drive-shell.iface-google .map-surface::after {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent 18%, transparent 86%, rgba(60, 64, 67, 0.06));
+}
+
+/* Google Maps header lockup & FAB controls */
+.drive-shell.iface-google .brand-lockup {
+  border: 1px solid rgba(60, 64, 67, 0.12);
+  border-radius: 24px;
+  background: #ffffff;
+  color: #202124;
+  box-shadow: 0 1px 4px rgba(60, 64, 67, 0.28), 0 4px 12px rgba(60, 64, 67, 0.14);
+  padding: 7px 14px 7px 10px;
+}
+
+.drive-shell.iface-google .brand-lockup strong {
+  color: #202124;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.drive-shell.iface-google .brand-mark {
+  background: #4285f4;
+  filter: drop-shadow(0 1px 2px rgba(66, 133, 244, 0.4));
+}
+
+.drive-shell.iface-google .brand-version {
+  border-color: rgba(26, 115, 232, 0.24);
+  background: #e8f0fe;
+  color: #1967d2;
+  font-weight: 500;
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+
+.drive-shell.iface-google .icon-button,
+.drive-shell.iface-google .mode-button,
+.drive-shell.iface-google .status-icon {
+  border: 1px solid rgba(60, 64, 67, 0.1);
+  background: #ffffff;
+  color: #3c4043;
+  box-shadow: 0 1px 4px rgba(60, 64, 67, 0.28), 0 3px 10px rgba(60, 64, 67, 0.14);
+}
+
+.drive-shell.iface-google .settings-button {
+  border: 1px solid rgba(60, 64, 67, 0.1);
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(60, 64, 67, 0.28), 0 3px 10px rgba(60, 64, 67, 0.14);
+}
+
+.drive-shell.iface-google .settings-button span,
+.drive-shell.iface-google .settings-button::before,
+.drive-shell.iface-google .settings-button::after {
+  background: #3c4043;
+}
+
+.drive-shell.iface-google .settings-button span::before,
+.drive-shell.iface-google .settings-button span::after {
+  border-color: #1a73e8;
+  background: #ffffff;
+}
+
+.drive-shell.iface-google .header-actions button.active {
+  border-color: rgba(26, 115, 232, 0.25);
+  background: #e8f0fe;
+  color: #1a73e8;
+  box-shadow: 0 1px 4px rgba(26, 115, 232, 0.26), 0 3px 10px rgba(60, 64, 67, 0.14);
+}
+
+.drive-shell.iface-google .traffic-status-icon.live { color: #1e8e3e; }
+.drive-shell.iface-google .traffic-status-icon.stale { color: #f9ab00; }
+.drive-shell.iface-google .traffic-status-icon.checking { color: #1a73e8; }
+.drive-shell.iface-google .traffic-status-icon.error { color: #d93025; }
+.drive-shell.iface-google .traffic-status-icon.off { color: #80868b; }
+
+/* Google Maps compass pill with signature Google Red north/pointer triangle */
+.drive-shell.iface-google .compass-strip {
+  height: 38px;
+  border: 1px solid rgba(60, 64, 67, 0.12);
+  border-radius: 999px;
+  background: #ffffff;
+  color: #3c4043;
+  box-shadow: 0 1px 4px rgba(60, 64, 67, 0.28), 0 3px 10px rgba(60, 64, 67, 0.14);
+}
+
+.drive-shell.iface-google .compass-scale {
+  padding-top: 8px;
+}
+
+.drive-shell.iface-google .compass-scale span {
+  color: #70757a;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.drive-shell.iface-google .compass-scale span::after {
+  top: 19px;
+}
+
+.drive-shell.iface-google .compass-scale span.is-centre {
+  color: #202124;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.drive-shell.iface-google .compass-strip > i {
+  border-top-color: #ea4335;
+}
+
+/* Google Maps Search FAB & rounded pill search drawer */
+.drive-shell.iface-google .destination-search-toggle {
+  width: 52px;
+  height: 52px;
+  border: 1px solid rgba(60, 64, 67, 0.12);
+  background: #ffffff;
+  color: #1a73e8;
+  box-shadow: 0 1px 4px rgba(60, 64, 67, 0.3), 0 4px 12px rgba(60, 64, 67, 0.16);
+}
+
+.drive-shell.iface-google .destination-search-panel {
+  border: 1px solid rgba(60, 64, 67, 0.14);
+  border-radius: 24px;
+  background: #ffffff;
+  color: #202124;
+  box-shadow: 0 4px 16px rgba(60, 64, 67, 0.24), 0 1px 3px rgba(60, 64, 67, 0.18);
+}
+
+.drive-shell.iface-google .destination-search-panel input {
+  color: #202124;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.drive-shell.iface-google .destination-search-panel input::placeholder {
+  color: #70757a;
+}
+
+.drive-shell.iface-google .destination-submit {
+  border-radius: 999px;
+  background: #1a73e8;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 0 18px;
+}
+
+.drive-shell.iface-google .destination-close {
+  background: #f1f3f4;
+  color: #5f6368;
+}
+
+.drive-shell.iface-google .quick-destinations button,
+.drive-shell.iface-google .route-preference button,
+.drive-shell.iface-google .route-options button {
+  border: 1px solid #dadce0;
+  border-radius: 16px;
+  background: #f8f9fa;
+  color: #3c4043;
+}
+
+.drive-shell.iface-google .quick-destinations b {
+  background: #1a73e8;
+}
+
+.drive-shell.iface-google .quick-destinations span {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.drive-shell.iface-google .route-preference button.selected,
+.drive-shell.iface-google .route-options button.selected {
+  border-color: #1a73e8;
+  background: #e8f0fe;
+  color: #1967d2;
+  box-shadow: none;
+}
+
+.drive-shell.iface-google .destination-list-heading {
+  color: #5f6368;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+
+.drive-shell.iface-google .destination-list strong {
+  color: #202124;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.drive-shell.iface-google .destination-list small {
+  color: #5f6368;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.drive-shell.iface-google .destination-choice > i {
+  border-color: #ea4335;
+}
+
+.drive-shell.iface-google .destination-choice > i::after {
+  background: #ea4335;
+}
+
+.drive-shell.iface-google .destination-choice:hover,
+.drive-shell.iface-google .destination-choice:focus-visible {
+  background: #f1f3f4;
+}
+
+.drive-shell.iface-google .destination-save-actions button {
+  border-color: #dadce0;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #1967d2;
+  font-weight: 500;
+}
+
+/* Google Maps Zoom & 3D Material FABs */
+.drive-shell.iface-google .zoom-controls button {
+  width: 50px;
+  height: 50px;
+  border: 1px solid rgba(60, 64, 67, 0.12);
+  background: #ffffff;
+  color: #3c4043;
+  box-shadow: 0 1px 4px rgba(60, 64, 67, 0.28), 0 3px 10px rgba(60, 64, 67, 0.14);
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.drive-shell.iface-google .zoom-controls button.tilt-button {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.drive-shell.iface-google .zoom-controls button.tilt-button.active {
+  border-color: rgba(26, 115, 232, 0.25);
+  background: #e8f0fe;
+  color: #1a73e8;
+}
+
+.drive-shell.iface-google .zoom-controls button:hover {
+  background: #f8f9fa;
+}
+
+/* Google Maps Re-centre pill */
+.drive-shell.iface-google .recenter-button {
+  border: 1px solid rgba(60, 64, 67, 0.14);
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1a73e8;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 1px 4px rgba(60, 64, 67, 0.28), 0 4px 12px rgba(60, 64, 67, 0.14);
+}
+
+.drive-shell.iface-google .target-icon {
+  border-color: #1a73e8;
+}
+
+.drive-shell.iface-google .target-icon::before,
+.drive-shell.iface-google .target-icon::after {
+  background: #1a73e8;
+}
+
+/* Google Maps Vehicle Navigation Puck: White disc + Google Blue directional arrow */
+.drive-shell.iface-google .vehicle-map-marker {
+  width: 40px;
+  height: 40px;
+  border: 3px solid #ffffff;
+  background: #ffffff;
+  color: #4285f4;
+  box-shadow: 0 0 0 6px rgba(66, 133, 244, 0.22), 0 3px 10px rgba(32, 33, 36, 0.35);
+}
+
+.drive-shell.iface-google .vehicle-map-marker::before {
+  left: 7px;
+  top: 5px;
+  width: 20px;
+  height: 22px;
+  border: 0;
+  border-radius: 0;
+  background: #4285f4;
+  clip-path: polygon(50% 0, 100% 96%, 50% 74%, 0 96%);
+}
+
+.drive-shell.iface-google .vehicle-map-marker::after {
+  display: none;
+}
+
+/* Google Maps Location & Route Cards — signature Google emerald green nav banner */
+.drive-shell.iface-google .location-card {
+  border: 1px solid rgba(60, 64, 67, 0.12);
+  border-radius: 16px;
+  background: #ffffff;
+  color: #202124;
+  box-shadow: 0 2px 8px rgba(60, 64, 67, 0.22), 0 6px 20px rgba(60, 64, 67, 0.12);
+  padding: 12px 15px;
+}
+
+.drive-shell.iface-google .location-card strong {
+  color: #202124;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.drive-shell.iface-google .location-card small {
+  color: #5f6368;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.drive-shell.iface-google .route-details-toggle {
+  border: 1px solid #dadce0;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #1a73e8;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.drive-shell.iface-google .journey-destination {
+  background: #f1f3f4;
+  border-radius: 10px;
+}
+
+.drive-shell.iface-google .journey-destination b {
+  color: #1a73e8;
+  font-weight: 700;
+}
+
+.drive-shell.iface-google .journey-destination span {
+  color: #3c4043;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.drive-shell.iface-google .journey-live-stats b {
+  color: #5f6368;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+
+.drive-shell.iface-google .journey-live-stats em {
+  color: #137333;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.drive-shell.iface-google .active-route-panel {
+  border: 0;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #202124;
+  box-shadow: 0 4px 16px rgba(60, 64, 67, 0.28);
+}
+
+.drive-shell.iface-google .active-route-panel > strong {
+  font-size: 14px;
+  font-weight: 500;
+  color: #202124;
+}
+
+.drive-shell.iface-google .route-instruction {
+  border-radius: 12px;
+  background: #137333;
+  color: #ffffff;
+}
+
+.drive-shell.iface-google .route-instruction b,
+.drive-shell.iface-google .route-instruction span {
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.drive-shell.iface-google .route-instruction small {
+  color: #ceead6;
+  font-weight: 500;
+}
+
+.drive-shell.iface-google .active-route-panel > button:not(.route-panel-close) {
+  border-radius: 999px;
+  background: #d93025;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+/* Google Maps Speed card & Landmarks */
+.drive-shell.iface-google .speed-card {
+  border: 1px solid rgba(60, 64, 67, 0.14);
+  background: #ffffff;
+  color: #202124;
+  box-shadow: 0 2px 8px rgba(60, 64, 67, 0.24);
+}
+
+.drive-shell.iface-google .speed-card strong {
+  font-size: 32px;
+  font-weight: 500;
+}
+
+.drive-shell.iface-google .speed-card span {
+  color: #5f6368;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.drive-shell.iface-google .landmark-chip {
+  border: 1px solid rgba(60, 64, 67, 0.14);
+  border-radius: 999px;
+  background: #ffffff;
+  color: #3c4043;
+  box-shadow: 0 1px 3px rgba(60, 64, 67, 0.22);
+  padding: 2px 8px 2px 6px;
+}
+
+.drive-shell.iface-google .landmark-chip strong {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* Google Maps Permission, Legend & Settings Drawer */
+.drive-shell.iface-google .permission-card {
+  border: 1px solid rgba(60, 64, 67, 0.12);
+  border-radius: 20px;
+  background: #ffffff;
+  color: #202124;
+  box-shadow: 0 4px 18px rgba(60, 64, 67, 0.24);
+}
+
+.drive-shell.iface-google .permission-card .eyebrow {
+  color: #1a73e8;
+  font-weight: 500;
+}
+
+.drive-shell.iface-google .permission-card h1 {
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.drive-shell.iface-google .permission-card p {
+  color: #5f6368;
+  font-size: 14px;
+}
+
+.drive-shell.iface-google .permission-card button {
+  border-radius: 999px;
+  background: #1a73e8;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.drive-shell.iface-google .settings-panel,
+.drive-shell.iface-google .legend-panel {
+  background: #ffffff;
+  color: #202124;
+  border-color: #dadce0;
+  box-shadow: -8px 0 32px rgba(60, 64, 67, 0.22);
+}
+
+.drive-shell.iface-google .settings-heading span {
+  color: #1a73e8;
+  font-weight: 500;
+}
+
+.drive-shell.iface-google .settings-heading h2 {
+  color: #202124;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.drive-shell.iface-google .settings-heading button,
+.drive-shell.iface-google .legend-close {
+  border-color: #dadce0;
+  background: #f1f3f4;
+  color: #3c4043;
+}
+
+.drive-shell.iface-google .settings-heading,
+.drive-shell.iface-google .settings-group,
+.drive-shell.iface-google .settings-panel footer {
+  border-color: #e8eaed;
+}
+
+.drive-shell.iface-google .settings-group h3,
+.drive-shell.iface-google .legend-section h3 {
+  color: #5f6368;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.drive-shell.iface-google .toggle-row,
+.drive-shell.iface-google .range-setting {
+  color: #202124;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.drive-shell.iface-google .toggle-row i {
+  border-color: #bdc1c6;
+  background: #dadce0;
+}
+
+.drive-shell.iface-google .toggle-row i::after {
+  background: #ffffff;
+}
+
+.drive-shell.iface-google .toggle-row input:checked + i {
+  border-color: #1a73e8;
+  background: #1a73e8;
+}
+
+.drive-shell.iface-google .range-setting b {
+  color: #1a73e8;
+  font-weight: 500;
+}
+
+.drive-shell.iface-google .range-setting input {
+  accent-color: #1a73e8;
+}
+
+.drive-shell.iface-google .radius-options button,
+.drive-shell.iface-google .map-interface-card {
+  border-color: #dadce0;
+  background: #f8f9fa;
+  color: #202124;
+  border-radius: 12px;
+}
+
+.drive-shell.iface-google .radius-options button.selected,
+.drive-shell.iface-google .map-interface-card.selected {
+  border-color: #1a73e8;
+  background: #e8f0fe;
+  box-shadow: inset 0 0 0 1px rgba(26, 115, 232, 0.25);
+}
+
+.drive-shell.iface-google .primary-wide {
+  border-radius: 999px;
+  background: #1a73e8;
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.drive-shell.iface-google .secondary-wide {
+  border-radius: 999px;
+  border-color: #dadce0;
+  background: #f8f9fa;
+  color: #1a73e8;
+  font-weight: 500;
+}
+
+/* ---- Google Maps Night Mode ---- */
+.drive-shell.iface-google.dark {
+  background: #242f3e;
+  color: #e8eaed;
+}
+
+.drive-shell.iface-google.dark .brand-lockup,
+.drive-shell.iface-google.dark .icon-button,
+.drive-shell.iface-google.dark .mode-button,
+.drive-shell.iface-google.dark .status-icon,
+.drive-shell.iface-google.dark .settings-button,
+.drive-shell.iface-google.dark .compass-strip,
+.drive-shell.iface-google.dark .destination-search-toggle,
+.drive-shell.iface-google.dark .zoom-controls button,
+.drive-shell.iface-google.dark .recenter-button,
+.drive-shell.iface-google.dark .speed-card {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: #303134;
+  color: #e8eaed;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+.drive-shell.iface-google.dark .brand-lockup strong,
+.drive-shell.iface-google.dark .compass-scale span.is-centre {
+  color: #e8eaed;
+}
+
+.drive-shell.iface-google.dark .brand-version {
+  border-color: rgba(138, 180, 248, 0.28);
+  background: rgba(138, 180, 248, 0.14);
+  color: #8ab4f8;
+}
+
+.drive-shell.iface-google.dark .settings-button span,
+.drive-shell.iface-google.dark .settings-button::before,
+.drive-shell.iface-google.dark .settings-button::after {
+  background: #e8eaed;
+}
+
+.drive-shell.iface-google.dark .settings-button span::before,
+.drive-shell.iface-google.dark .settings-button span::after {
+  border-color: #8ab4f8;
+  background: #303134;
+}
+
+.drive-shell.iface-google.dark .header-actions button.active,
+.drive-shell.iface-google.dark .zoom-controls button.tilt-button.active {
+  border-color: rgba(138, 180, 248, 0.35);
+  background: #283548;
+  color: #8ab4f8;
+}
+
+.drive-shell.iface-google.dark .destination-search-toggle,
+.drive-shell.iface-google.dark .recenter-button {
+  color: #8ab4f8;
+}
+
+.drive-shell.iface-google.dark .target-icon {
+  border-color: #8ab4f8;
+}
+
+.drive-shell.iface-google.dark .target-icon::before,
+.drive-shell.iface-google.dark .target-icon::after {
+  background: #8ab4f8;
+}
+
+.drive-shell.iface-google.dark .destination-search-panel,
+.drive-shell.iface-google.dark .location-card,
+.drive-shell.iface-google.dark .active-route-panel,
+.drive-shell.iface-google.dark .permission-card,
+.drive-shell.iface-google.dark .legend-panel,
+.drive-shell.iface-google.dark .settings-panel {
+  border-color: #3c4043;
+  background: #202124;
+  color: #e8eaed;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+}
+
+.drive-shell.iface-google.dark .location-card strong,
+.drive-shell.iface-google.dark .destination-search-panel input,
+.drive-shell.iface-google.dark .destination-list strong,
+.drive-shell.iface-google.dark .active-route-panel > strong,
+.drive-shell.iface-google.dark .settings-heading h2,
+.drive-shell.iface-google.dark .toggle-row,
+.drive-shell.iface-google.dark .range-setting {
+  color: #e8eaed;
+}
+
+.drive-shell.iface-google.dark .location-card small,
+.drive-shell.iface-google.dark .destination-list small,
+.drive-shell.iface-google.dark .compass-scale span,
+.drive-shell.iface-google.dark .settings-group h3,
+.drive-shell.iface-google.dark .group-title-row p,
+.drive-shell.iface-google.dark .settings-note,
+.drive-shell.iface-google.dark .download-note,
+.drive-shell.iface-google.dark .speed-card span {
+  color: #9aa0a6;
+}
+
+.drive-shell.iface-google.dark .journey-live-stats em {
+  color: #81c995;
+}
+
+.drive-shell.iface-google.dark .journey-destination {
+  background: #303134;
+}
+
+.drive-shell.iface-google.dark .journey-destination b {
+  color: #8ab4f8;
+}
+
+.drive-shell.iface-google.dark .journey-destination span {
+  color: #e8eaed;
+}
+
+.drive-shell.iface-google.dark .route-details-toggle {
+  border-color: #3c4043;
+  background: #283548;
+  color: #8ab4f8;
+}
+
+.drive-shell.iface-google.dark .destination-submit,
+.drive-shell.iface-google.dark .primary-wide,
+.drive-shell.iface-google.dark .permission-card button {
+  background: #8ab4f8;
+  color: #202124;
+}
+
+.drive-shell.iface-google.dark .settings-heading span,
+.drive-shell.iface-google.dark .range-setting b,
+.drive-shell.iface-google.dark .secondary-wide {
+  color: #8ab4f8;
+}
+
+.drive-shell.iface-google.dark .settings-heading,
+.drive-shell.iface-google.dark .settings-group,
+.drive-shell.iface-google.dark .settings-panel footer {
+  border-color: #3c4043;
+}
+
+.drive-shell.iface-google.dark .settings-heading button,
+.drive-shell.iface-google.dark .destination-close,
+.drive-shell.iface-google.dark .legend-close,
+.drive-shell.iface-google.dark .secondary-wide,
+.drive-shell.iface-google.dark .quick-destinations button,
+.drive-shell.iface-google.dark .route-preference button,
+.drive-shell.iface-google.dark .route-options button,
+.drive-shell.iface-google.dark .radius-options button,
+.drive-shell.iface-google.dark .map-interface-card {
+  border-color: #3c4043;
+  background: #303134;
+  color: #e8eaed;
+}
+
+.drive-shell.iface-google.dark .radius-options button.selected,
+.drive-shell.iface-google.dark .route-preference button.selected,
+.drive-shell.iface-google.dark .route-options button.selected,
+.drive-shell.iface-google.dark .map-interface-card.selected {
+  border-color: #8ab4f8;
+  background: #283548;
+  color: #8ab4f8;
+}
+
+.drive-shell.iface-google.dark .toggle-row i {
+  border-color: #5f6368;
+  background: #3c4043;
+}
+
+.drive-shell.iface-google.dark .toggle-row input:checked + i {
+  border-color: #8ab4f8;
+  background: #8ab4f8;
+}
+
+.drive-shell.iface-google.dark .toggle-row input:checked + i::after {
+  background: #202124;
+}
+
+.drive-shell.iface-google.dark .landmark-chip {
+  border-color: #3c4043;
+  background: #303134;
+  color: #e8eaed;
+}
+
+.drive-shell.iface-google.dark .vehicle-map-marker {
+  border-color: #e8eaed;
+  background: #202124;
+  box-shadow: 0 0 0 6px rgba(138, 180, 248, 0.25), 0 3px 10px rgba(0, 0, 0, 0.55);
+}
+
+.drive-shell.iface-google.dark .vehicle-map-marker::before {
+  background: #8ab4f8;
+}
+
+/* ==========================================================================
+   UBER MAPPING INTERFACE (Day + Night)
+   Authentic Uber Driver Base Design System (Uber Move / Inter), high-contrast
+   monochrome surfaces, crisp bold sizing, Uber Blue (#276EF1) & Green (#06C167)
+   ========================================================================== */
+.drive-shell.iface-uber {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  background: #f3f3f3;
+  color: #000000;
+  -webkit-font-smoothing: antialiased;
+}
+
+.drive-shell.iface-uber .map-surface::after {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.08), transparent 16%, transparent 86%, rgba(0, 0, 0, 0.06));
+}
+
+/* Uber Driver header lockup & sharp monochrome floating pills */
+.drive-shell.iface-uber .brand-lockup {
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 999px;
+  background: #000000;
+  color: #ffffff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  padding: 7px 14px 7px 11px;
+}
+
+.drive-shell.iface-uber .brand-lockup strong {
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.drive-shell.iface-uber .brand-mark {
+  background: #276ef1;
+  filter: none;
+}
+
+.drive-shell.iface-uber .brand-version {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+
+.drive-shell.iface-uber .icon-button,
+.drive-shell.iface-uber .mode-button,
+.drive-shell.iface-uber .status-icon {
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+}
+
+.drive-shell.iface-uber .settings-button {
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+}
+
+.drive-shell.iface-uber .settings-button span,
+.drive-shell.iface-uber .settings-button::before,
+.drive-shell.iface-uber .settings-button::after {
+  background: #000000;
+}
+
+.drive-shell.iface-uber .settings-button span::before,
+.drive-shell.iface-uber .settings-button span::after {
+  border-color: #000000;
+  background: #ffffff;
+}
+
+.drive-shell.iface-uber .header-actions button.active {
+  border-color: #000000;
+  background: #000000;
+  color: #ffffff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+}
+
+.drive-shell.iface-uber .header-actions .settings-button.active span,
+.drive-shell.iface-uber .header-actions .settings-button.active::before,
+.drive-shell.iface-uber .header-actions .settings-button.active::after {
+  background: #ffffff;
+}
+
+.drive-shell.iface-uber .traffic-status-icon.live { color: #06c167; }
+.drive-shell.iface-uber .traffic-status-icon.stale { color: #ffc043; }
+.drive-shell.iface-uber .traffic-status-icon.checking { color: #276ef1; }
+.drive-shell.iface-uber .traffic-status-icon.error { color: #e11900; }
+.drive-shell.iface-uber .traffic-status-icon.off { color: #757575; }
+
+/* Uber Driver sleek black compass pill */
+.drive-shell.iface-uber .compass-strip {
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  background: #000000;
+  color: #ffffff;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.24);
+}
+
+.drive-shell.iface-uber .compass-scale {
+  padding-top: 8px;
+}
+
+.drive-shell.iface-uber .compass-scale span {
+  color: #8c8c8c;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.drive-shell.iface-uber .compass-scale span::after {
+  top: 20px;
+}
+
+.drive-shell.iface-uber .compass-scale span.is-centre {
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.drive-shell.iface-uber .compass-strip > i {
+  border-top-color: #276ef1;
+}
+
+/* Uber Driver Search FAB & crisp Base UI search panel */
+.drive-shell.iface-uber .destination-search-toggle {
+  width: 54px;
+  height: 54px;
+  border: 0;
+  background: #000000;
+  color: #ffffff;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
+}
+
+.drive-shell.iface-uber .destination-search-panel {
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 16px;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22);
+}
+
+.drive-shell.iface-uber .destination-search-panel input {
+  color: #000000;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.drive-shell.iface-uber .destination-search-panel input::placeholder {
+  color: #757575;
+}
+
+.drive-shell.iface-uber .destination-submit {
+  border-radius: 8px;
+  background: #000000;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.drive-shell.iface-uber .destination-close {
+  background: #eeeeee;
+  color: #000000;
+}
+
+.drive-shell.iface-uber .quick-destinations button,
+.drive-shell.iface-uber .route-preference button,
+.drive-shell.iface-uber .route-options button {
+  border: 1px solid #e2e2e2;
+  border-radius: 10px;
+  background: #f6f6f6;
+  color: #000000;
+}
+
+.drive-shell.iface-uber .quick-destinations b {
+  background: #000000;
+  color: #ffffff;
+}
+
+.drive-shell.iface-uber .quick-destinations span {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.drive-shell.iface-uber .route-preference button.selected,
+.drive-shell.iface-uber .route-options button.selected {
+  border-color: #000000;
+  background: #000000;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.drive-shell.iface-uber .route-preference button.selected span,
+.drive-shell.iface-uber .route-options button.selected span {
+  color: #d4d4d4;
+}
+
+.drive-shell.iface-uber .destination-list-heading {
+  color: #545454;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.drive-shell.iface-uber .destination-list strong {
+  color: #000000;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.drive-shell.iface-uber .destination-list small {
+  color: #545454;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.drive-shell.iface-uber .destination-choice > i {
+  border-color: #000000;
+}
+
+.drive-shell.iface-uber .destination-choice > i::after {
+  background: #000000;
+}
+
+.drive-shell.iface-uber .destination-choice:hover,
+.drive-shell.iface-uber .destination-choice:focus-visible {
+  background: #f6f6f6;
+}
+
+.drive-shell.iface-uber .destination-save-actions button {
+  border-color: #d4d4d4;
+  border-radius: 999px;
+  background: #eeeeee;
+  color: #000000;
+  font-weight: 600;
+}
+
+/* Uber Driver Zoom & 3D Floating Controls */
+.drive-shell.iface-uber .zoom-controls button {
+  width: 52px;
+  height: 52px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.drive-shell.iface-uber .zoom-controls button.tilt-button {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.drive-shell.iface-uber .zoom-controls button.tilt-button.active {
+  border-color: #000000;
+  background: #000000;
+  color: #ffffff;
+}
+
+.drive-shell.iface-uber .zoom-controls button:hover {
+  background: #f6f6f6;
+}
+
+.drive-shell.iface-uber .zoom-controls button.tilt-button.active:hover {
+  background: #1f1f1f;
+}
+
+/* Uber Driver Re-centre Pill */
+.drive-shell.iface-uber .recenter-button {
+  border: 0;
+  border-radius: 999px;
+  background: #000000;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
+}
+
+.drive-shell.iface-uber .target-icon {
+  border-color: #ffffff;
+}
+
+.drive-shell.iface-uber .target-icon::before,
+.drive-shell.iface-uber .target-icon::after {
+  background: #ffffff;
+}
+
+/* Uber Driver Vehicle Navigation Puck: Pure White disc + sharp Black chevron */
+.drive-shell.iface-uber .vehicle-map-marker {
+  width: 42px;
+  height: 42px;
+  border: 3px solid #ffffff;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.18), 0 4px 14px rgba(0, 0, 0, 0.38);
+}
+
+.drive-shell.iface-uber .vehicle-map-marker::before {
+  left: 8px;
+  top: 6px;
+  width: 20px;
+  height: 22px;
+  border: 0;
+  border-radius: 0;
+  background: #000000;
+  clip-path: polygon(50% 0, 100% 94%, 50% 72%, 0 94%);
+}
+
+.drive-shell.iface-uber .vehicle-map-marker::after {
+  display: none;
+}
+
+/* Uber Driver Location Card & Black Turn-by-Turn Route Banner */
+.drive-shell.iface-uber .location-card {
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 14px;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
+  padding: 12px 15px;
+}
+
+.drive-shell.iface-uber .location-card strong {
+  color: #000000;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.drive-shell.iface-uber .location-card small {
+  color: #545454;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.drive-shell.iface-uber .route-details-toggle {
+  border: 0;
+  border-radius: 8px;
+  background: #000000;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.drive-shell.iface-uber .journey-destination {
+  background: #f6f6f6;
+  border-radius: 8px;
+}
+
+.drive-shell.iface-uber .journey-destination b {
+  color: #276ef1;
+  font-weight: 700;
+}
+
+.drive-shell.iface-uber .journey-destination span {
+  color: #000000;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.drive-shell.iface-uber .journey-live-stats b {
+  color: #545454;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.drive-shell.iface-uber .journey-live-stats em {
+  color: #000000;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.drive-shell.iface-uber .active-route-panel {
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 14px;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+}
+
+.drive-shell.iface-uber .active-route-panel > strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: #000000;
+  letter-spacing: -0.015em;
+}
+
+.drive-shell.iface-uber .route-instruction {
+  border-radius: 10px;
+  background: #000000;
+  color: #ffffff;
+}
+
+.drive-shell.iface-uber .route-instruction b {
+  color: #ffffff;
+  font-size: 28px;
+}
+
+.drive-shell.iface-uber .route-instruction span {
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.drive-shell.iface-uber .route-instruction small {
+  color: #a6a6a6;
+  font-weight: 600;
+}
+
+.drive-shell.iface-uber .active-route-panel > button:not(.route-panel-close) {
+  border-radius: 8px;
+  background: #e11900;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+/* Uber Driver Speed Pill & Landmarks */
+.drive-shell.iface-uber .speed-card {
+  border: 3px solid #000000;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+.drive-shell.iface-uber .speed-card strong {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.drive-shell.iface-uber .speed-card span {
+  color: #545454;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.drive-shell.iface-uber .landmark-chip {
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 6px;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+
+.drive-shell.iface-uber .landmark-chip strong {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Uber Driver Permission, Legend & Settings Drawer */
+.drive-shell.iface-uber .permission-card {
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 16px;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.2);
+}
+
+.drive-shell.iface-uber .permission-card .eyebrow {
+  color: #276ef1;
+  font-weight: 700;
+}
+
+.drive-shell.iface-uber .permission-card h1 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.drive-shell.iface-uber .permission-card p {
+  color: #545454;
+  font-size: 14px;
+}
+
+.drive-shell.iface-uber .permission-card button {
+  border-radius: 8px;
+  background: #000000;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.drive-shell.iface-uber .settings-panel,
+.drive-shell.iface-uber .legend-panel {
+  background: #ffffff;
+  color: #000000;
+  border-color: #e2e2e2;
+  box-shadow: -12px 0 40px rgba(0, 0, 0, 0.2);
+}
+
+.drive-shell.iface-uber .settings-heading span {
+  color: #276ef1;
+  font-weight: 700;
+}
+
+.drive-shell.iface-uber .settings-heading h2 {
+  color: #000000;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.drive-shell.iface-uber .settings-heading button,
+.drive-shell.iface-uber .legend-close {
+  border-color: #e2e2e2;
+  background: #eeeeee;
+  color: #000000;
+}
+
+.drive-shell.iface-uber .settings-heading,
+.drive-shell.iface-uber .settings-group,
+.drive-shell.iface-uber .settings-panel footer {
+  border-color: #eeeeee;
+}
+
+.drive-shell.iface-uber .settings-group h3,
+.drive-shell.iface-uber .legend-section h3 {
+  color: #545454;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.drive-shell.iface-uber .toggle-row,
+.drive-shell.iface-uber .range-setting {
+  color: #000000;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.drive-shell.iface-uber .toggle-row i {
+  border-color: #cbcbcb;
+  background: #e2e2e2;
+}
+
+.drive-shell.iface-uber .toggle-row i::after {
+  background: #ffffff;
+}
+
+.drive-shell.iface-uber .toggle-row input:checked + i {
+  border-color: #000000;
+  background: #000000;
+}
+
+.drive-shell.iface-uber .range-setting b {
+  color: #000000;
+  font-weight: 700;
+}
+
+.drive-shell.iface-uber .range-setting input {
+  accent-color: #000000;
+}
+
+.drive-shell.iface-uber .radius-options button,
+.drive-shell.iface-uber .map-interface-card {
+  border-color: #e2e2e2;
+  background: #f6f6f6;
+  color: #000000;
+  border-radius: 10px;
+}
+
+.drive-shell.iface-uber .radius-options button.selected,
+.drive-shell.iface-uber .map-interface-card.selected {
+  border-color: #000000;
+  background: #000000;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.drive-shell.iface-uber .radius-options button.selected span,
+.drive-shell.iface-uber .map-interface-card.selected > span:last-child {
+  color: #c7c7c7;
+}
+
+.drive-shell.iface-uber .primary-wide {
+  border-radius: 8px;
+  background: #000000;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.drive-shell.iface-uber .secondary-wide {
+  border-radius: 8px;
+  border-color: #e2e2e2;
+  background: #eeeeee;
+  color: #000000;
+  font-weight: 700;
+}
+
+/* ---- Uber Mapping Night Mode (Carbon Black / Charcoal #000000 & #141414) ---- */
+.drive-shell.iface-uber.dark {
+  background: #141414;
+  color: #ffffff;
+}
+
+.drive-shell.iface-uber.dark .brand-lockup,
+.drive-shell.iface-uber.dark .icon-button,
+.drive-shell.iface-uber.dark .mode-button,
+.drive-shell.iface-uber.dark .status-icon,
+.drive-shell.iface-uber.dark .settings-button,
+.drive-shell.iface-uber.dark .compass-strip,
+.drive-shell.iface-uber.dark .destination-search-toggle,
+.drive-shell.iface-uber.dark .zoom-controls button,
+.drive-shell.iface-uber.dark .recenter-button,
+.drive-shell.iface-uber.dark .speed-card {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: #1c1c1c;
+  color: #ffffff;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+}
+
+.drive-shell.iface-uber.dark .brand-lockup strong,
+.drive-shell.iface-uber.dark .compass-scale span.is-centre {
+  color: #ffffff;
+}
+
+.drive-shell.iface-uber.dark .settings-button span,
+.drive-shell.iface-uber.dark .settings-button::before,
+.drive-shell.iface-uber.dark .settings-button::after {
+  background: #ffffff;
+}
+
+.drive-shell.iface-uber.dark .settings-button span::before,
+.drive-shell.iface-uber.dark .settings-button span::after {
+  border-color: #ffffff;
+  background: #1c1c1c;
+}
+
+.drive-shell.iface-uber.dark .header-actions button.active,
+.drive-shell.iface-uber.dark .zoom-controls button.tilt-button.active {
+  border-color: #276ef1;
+  background: #276ef1;
+  color: #ffffff;
+}
+
+.drive-shell.iface-uber.dark .destination-search-toggle {
+  background: #276ef1;
+  border-color: #276ef1;
+  color: #ffffff;
+}
+
+.drive-shell.iface-uber.dark .recenter-button {
+  background: #ffffff;
+  color: #000000;
+}
+
+.drive-shell.iface-uber.dark .target-icon {
+  border-color: #000000;
+}
+
+.drive-shell.iface-uber.dark .target-icon::before,
+.drive-shell.iface-uber.dark .target-icon::after {
+  background: #000000;
+}
+
+.drive-shell.iface-uber.dark .destination-search-panel,
+.drive-shell.iface-uber.dark .location-card,
+.drive-shell.iface-uber.dark .active-route-panel,
+.drive-shell.iface-uber.dark .permission-card,
+.drive-shell.iface-uber.dark .legend-panel,
+.drive-shell.iface-uber.dark .settings-panel {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: #141414;
+  color: #ffffff;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
+}
+
+.drive-shell.iface-uber.dark .location-card strong,
+.drive-shell.iface-uber.dark .journey-live-stats em,
+.drive-shell.iface-uber.dark .destination-search-panel input,
+.drive-shell.iface-uber.dark .destination-list strong,
+.drive-shell.iface-uber.dark .active-route-panel > strong,
+.drive-shell.iface-uber.dark .settings-heading h2,
+.drive-shell.iface-uber.dark .toggle-row,
+.drive-shell.iface-uber.dark .range-setting,
+.drive-shell.iface-uber.dark .range-setting b {
+  color: #ffffff;
+}
+
+.drive-shell.iface-uber.dark .location-card small,
+.drive-shell.iface-uber.dark .destination-list small,
+.drive-shell.iface-uber.dark .compass-scale span,
+.drive-shell.iface-uber.dark .settings-group h3,
+.drive-shell.iface-uber.dark .group-title-row p,
+.drive-shell.iface-uber.dark .settings-note,
+.drive-shell.iface-uber.dark .download-note,
+.drive-shell.iface-uber.dark .speed-card span {
+  color: #a6a6a6;
+}
+
+.drive-shell.iface-uber.dark .route-instruction {
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.drive-shell.iface-uber.dark .route-details-toggle,
+.drive-shell.iface-uber.dark .destination-submit,
+.drive-shell.iface-uber.dark .primary-wide,
+.drive-shell.iface-uber.dark .permission-card button {
+  background: #ffffff;
+  color: #000000;
+}
+
+.drive-shell.iface-uber.dark .journey-destination {
+  background: #1f1f1f;
+}
+
+.drive-shell.iface-uber.dark .journey-destination b {
+  color: #4c8bf5;
+}
+
+.drive-shell.iface-uber.dark .journey-destination span {
+  color: #ffffff;
+}
+
+.drive-shell.iface-uber.dark .settings-heading,
+.drive-shell.iface-uber.dark .settings-group,
+.drive-shell.iface-uber.dark .settings-panel footer {
+  border-color: #262626;
+}
+
+.drive-shell.iface-uber.dark .settings-heading button,
+.drive-shell.iface-uber.dark .destination-close,
+.drive-shell.iface-uber.dark .legend-close,
+.drive-shell.iface-uber.dark .secondary-wide,
+.drive-shell.iface-uber.dark .quick-destinations button,
+.drive-shell.iface-uber.dark .route-preference button,
+.drive-shell.iface-uber.dark .route-options button,
+.drive-shell.iface-uber.dark .radius-options button,
+.drive-shell.iface-uber.dark .map-interface-card {
+  border-color: #2e2e2e;
+  background: #1f1f1f;
+  color: #ffffff;
+}
+
+.drive-shell.iface-uber.dark .radius-options button.selected,
+.drive-shell.iface-uber.dark .route-preference button.selected,
+.drive-shell.iface-uber.dark .route-options button.selected,
+.drive-shell.iface-uber.dark .map-interface-card.selected {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #000000;
+}
+
+.drive-shell.iface-uber.dark .radius-options button.selected span,
+.drive-shell.iface-uber.dark .route-preference button.selected span,
+.drive-shell.iface-uber.dark .route-options button.selected span,
+.drive-shell.iface-uber.dark .map-interface-card.selected > span:last-child {
+  color: #4a4a4a;
+}
+
+.drive-shell.iface-uber.dark .toggle-row i {
+  border-color: #404040;
+  background: #2b2b2b;
+}
+
+.drive-shell.iface-uber.dark .toggle-row input:checked + i {
+  border-color: #276ef1;
+  background: #276ef1;
+}
+
+.drive-shell.iface-uber.dark .range-setting input {
+  accent-color: #276ef1;
+}
+
+.drive-shell.iface-uber.dark .landmark-chip {
+  border-color: #333333;
+  background: #1c1c1c;
+  color: #ffffff;
+}
+
+.drive-shell.iface-uber.dark .speed-card {
+  border: 3px solid #ffffff;
+}
+
+.drive-shell.iface-uber.dark .vehicle-map-marker {
+  border-color: #ffffff;
+  background: #000000;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22), 0 4px 16px rgba(0, 0, 0, 0.7);
+}
+
+.drive-shell.iface-uber.dark .vehicle-map-marker::before {
+  background: #ffffff;
+}

@@ -6,6 +6,53 @@ import type { RouteProfile } from "../lib/route-engine-core";
 
 export type AverageSpeedZoneColor = "amber" | "cyan" | "magenta" | "lime";
 
+export type MapInterface = "classic" | "google" | "uber";
+
+export type MapInterfaceOption = {
+  id: MapInterface;
+  label: string;
+  subtitle: string;
+  swatches: {
+    day: { land: string; road: string; water: string; accent: string };
+    night: { land: string; road: string; water: string; accent: string };
+  };
+};
+
+export const MAP_INTERFACES: readonly MapInterfaceOption[] = [
+  {
+    id: "classic",
+    label: "Current",
+    subtitle: "UK road atlas",
+    swatches: {
+      day: { land: "#f1efe8", road: "#3f7f54", water: "#bddfec", accent: "#367dbf" },
+      night: { land: "#0b0f11", road: "#4f9a68", water: "#143247", accent: "#347fc2" },
+    },
+  },
+  {
+    id: "google",
+    label: "Google Maps",
+    subtitle: "Roboto · Google",
+    swatches: {
+      day: { land: "#f1f3f4", road: "#f8c465", water: "#9fd3f7", accent: "#1a73e8" },
+      night: { land: "#242f3e", road: "#d59563", water: "#17263c", accent: "#8ab4f8" },
+    },
+  },
+  {
+    id: "uber",
+    label: "Uber Mapping",
+    subtitle: "Uber Move · clean",
+    swatches: {
+      day: { land: "#f3f3f3", road: "#ffffff", water: "#c1dcf0", accent: "#276ef1" },
+      night: { land: "#141414", road: "#474747", water: "#0e1b2b", accent: "#276ef1" },
+    },
+  },
+] as const;
+
+export function normalizeMapInterface(value: unknown): MapInterface {
+  if (value === "google" || value === "uber" || value === "classic") return value;
+  return "classic";
+}
+
 export type SafetyOverlayToggleKey =
   | "showTrafficSignals"
   | "showSpeedCameras"
@@ -24,6 +71,7 @@ export type SafetyOverlayToggleKey =
   | "showDriverAmenities";
 
 export type Settings = {
+  mapInterface: MapInterface;
   darkMode: boolean;
   default3d: boolean;
   autoZoom: boolean;
@@ -73,6 +121,7 @@ export type InstallPromptEvent = Event & {
 };
 
 export const DEFAULT_SETTINGS: Settings = {
+  mapInterface: "classic",
   darkMode: false,
   default3d: true,
   autoZoom: true,
@@ -112,7 +161,7 @@ export const STORAGE_KEYS = {
   locationGranted: "map-engine-location-granted-v1",
 } as const;
 
-export const APP_VERSION = "v3.4.5";
+export const APP_VERSION = "v3.4.6";
 export const ROUTE_TIMEOUT_MS = 18_000;
 export const DEFAULT_START = { longitude: -2.152557, latitude: 52.556476, zoom: 15.3 } as const;
 
