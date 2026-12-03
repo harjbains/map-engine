@@ -16,10 +16,11 @@ import { SettingsPanel } from "./map-engine/SettingsPanel";
 import { V3UberOverlay } from "../map/V3UberOverlay";
 import type { UberDashboard, WeeklySummary } from "../uber/types";
 import type { EarningsTransition } from "../uber/milestones";
-import { DEFAULT_SETTINGS, DEFAULT_START, ROUTE_TIMEOUT_MS, STORAGE_KEYS, normalizeMapInterface, type ActiveRoute, type Destination, type DestinationFavourites, type InstallPromptEvent, type OfflinePack, type Settings, type VehicleFix } from "./map-engine/config";
+import { DEFAULT_SETTINGS, DEFAULT_START, ROUTE_TIMEOUT_MS, STORAGE_KEYS, normalizeMapInterface, normalizeStreetNameDensity, type ActiveRoute, type Destination, type DestinationFavourites, type InstallPromptEvent, type OfflinePack, type Settings, type VehicleFix } from "./map-engine/config";
 import { bearingBetween, distanceFromRouteMetres, distanceKm, followZoomTarget, getAreaViewActive, headingDifference, liveRouteProgress, mapCentre, matchesRoadOfTravel, nearestLocality, nearestNamedRoad, positionVehicleMarker, roadFeatureLabel, subscribeAreaView, toggleAreaView, vehicleScreenOffset } from "./map-engine/map-navigation";
 import { applyTrafficSensitivity, collapseAttributionControl, ensureRouteLayers, ensureTrafficLayer, formatMiles, setAreaViewMode, setRouteData, setTrafficVisibility, trafficSensitivityThresholds, waitForMapStyle } from "./map-engine/map-routing-layers";
 import { applyMapTheme, getBrowserThemeColor, ROUTE_THEME_COLORS } from "./map-engine/map-theme";
+import { ensureSmartRoadNameLayer, updateSmartRoadNames, type LabelAnchor } from "./map-engine/street-label-engine";
 import { ensurePostcodeLayers, postcodeGroupBounds, setPostcodeOverlay } from "./map-engine/postcode-layers";
 import { activeAverageSpeedZoneNearPoint, applySafetyLayerVisibility, ensureSafetyLayers, mergeSafetyData, setSafetyData, speedLimitNearPoint } from "./map-engine/safety-layers";
 import { useTraffic } from "./map-engine/useTraffic";
@@ -81,6 +82,9 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   const cameraAlertRef = useRef<{ id: string; since: number; distanceM: number; averageSpeed: boolean } | null>(null);
   const avgZoneHoldRef = useRef<{ zone: { label: string; speedLimit: number | null; roadName: string | null }; until: number } | null>(null);
   const currentRoadRef = useRef<string | null>(null);
+  const activeRouteRef = useRef<ActiveRoute | null>(null);
+  const streetLabelAnchorsRef = useRef<Map<string, LabelAnchor>>(new Map());
+  const lastStreetLabelUpdateRef = useRef(0);
   const openPostcodeGroupRef = useRef<PostcodeGroupId | null>(null);
   const scheduleSafetyRefreshRef = useRef<((delayMs?: number) => void) | null>(null);
   const lastSafetyCentreRef = useRef<Point | null>(null);
@@ -130,6 +134,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   const [pickupClock, setPickupClock] = useState(0);
 
   openPostcodeGroupRef.current = openPostcodeGroup;
+  activeRouteRef.current = activeRoute;
 
   const traffic = useTraffic({ mapRef, latestFixRef, mapReady, enabled: settings.liveTraffic, online });
   const landmarks = useLandmarks({ fix, roadName: currentRoad, mapReady, enabled: settings.showLandmarks, online, route: activeRoute });
@@ -208,6 +213,21 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     applyMapTheme(map, settingsRef.current.darkMode, settingsRef.current.mapInterface);
   }, []);
 
+  const refreshStreetLabels = useCallback((force = false) => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    const now = performance.now();
+    if (!force && now - lastStreetLabelUpdateRef.current < 140) return;
+    lastStreetLabelUpdateRef.current = now;
+    streetLabelAnchorsRef.current = updateSmartRoadNames(map, {
+      density: settingsRef.current.streetNameDensity,
+      currentRoad: currentRoadRef.current,
+      vehiclePoint: latestFixRef.current,
+      activeRoute: activeRouteRef.current,
+      previousAnchors: streetLabelAnchorsRef.current,
+    });
+  }, []);
+
   useEffect(() => {
     const initialiseFromBrowserStorage = () => {
       try {
@@ -222,6 +242,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
             ...DEFAULT_SETTINGS,
             ...parsed,
             mapInterface: normalizeMapInterface(parsed.mapInterface),
+            streetNameDensity: normalizeStreetNameDensity(parsed.streetNameDensity),
           } as Settings & { mapStyle?: unknown; atlasMode?: unknown; xmasTheme?: unknown };
           delete next.mapStyle;
           delete next.atlasMode;
@@ -285,13 +306,18 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       setTrafficVisibility(map, settings.liveTraffic && traffic.configured === true && online);
       if (map.isStyleLoaded()) {
         reapplyMapTheme();
+        refreshStreetLabels(true);
         if (map.getLayer("building-3d")) {
           map.setLayoutProperty("building-3d", "visibility", settings.showBuildings && is3d ? "visible" : "none");
         }
         applySafetyLayerVisibility(map, settings);
       }
     }
-  }, [settings, is3d, traffic.configured, online, mapReady, reapplyMapTheme]);
+  }, [settings, is3d, traffic.configured, online, mapReady, reapplyMapTheme, refreshStreetLabels]);
+
+  useEffect(() => {
+    if (mapReady) refreshStreetLabels(true);
+  }, [mapReady, currentRoad, activeRoute, settings.streetNameDensity, refreshStreetLabels]);
 
   // Apply 3D/2D tilt pitch immediately whenever Default 3D view or 3D pitch changes (even when not actively following GPS)
   useEffect(() => {
@@ -459,24 +485,31 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     };
     map.on("load", () => {
       collapseAttributionControl(map);
-      ensureRouteLayers(map);
+      ensureRouteLayers(map, ROUTE_THEME_COLORS[settingsRef.current.mapInterface][settingsRef.current.darkMode ? "night" : "day"]);
       ensureTrafficLayer(map, settingsRef.current.trafficSensitivity);
       setTrafficVisibility(map, false);
       ensureSafetyLayers(map);
       applySafetyLayerVisibility(map, settingsRef.current);
+      ensureSmartRoadNameLayer(map);
       map.setPitch(is3dRef.current ? settingsRef.current.pitch : 0);
       const initialCentre = map.getCenter();
       const cachedSafety = readCachedSafetyFeatures({ latitude: initialCentre.lat, longitude: initialCentre.lng });
       if (cachedSafety) showSafety(cachedSafety);
       reapplyMapTheme();
+      refreshStreetLabels(true);
       setMapReady(true);
       setMapMessage(null);
       scheduleSafetyRefresh(0);
     });
     const refreshSafetyWhenSettled = () => scheduleSafetyRefresh(0);
-    const onMapIdle = () => { reapplyMapTheme(); refreshSafetyWhenSettled(); };
-    map.on("style.load", () => { styleEpochRef.current += 1; reapplyMapTheme(); });
+    const onMapIdle = () => { reapplyMapTheme(); refreshStreetLabels(true); refreshSafetyWhenSettled(); };
+    const onMoveEnd = () => { refreshStreetLabels(true); void refreshSafety(); };
+    const onSourceData = (event: maplibregl.MapSourceDataEvent) => {
+      if (event.sourceId === "openmaptiles" && event.isSourceLoaded) refreshStreetLabels(false);
+    };
+    map.on("style.load", () => { styleEpochRef.current += 1; ensureSmartRoadNameLayer(map); reapplyMapTheme(); refreshStreetLabels(true); });
     map.on("idle", onMapIdle);
+    map.on("sourcedata", onSourceData);
     map.on("pitchend", (event) => {
       if (!event.originalEvent) return;
       const currentPitch = Math.round(map.getPitch());
@@ -516,8 +549,9 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       if (vehicle && latestFix) {
         positionVehicleMarker(map, vehicle, latestFix, followRef.current);
       }
+      refreshStreetLabels(false);
     });
-    map.on("moveend", refreshSafety);
+    map.on("moveend", onMoveEnd);
     return () => {
       resizeObserver.disconnect();
       window.cancelAnimationFrame(initialResizeFrame);
@@ -525,14 +559,15 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       canvasContainer.removeEventListener("wheel", manualInput);
       canvasContainer.removeEventListener("dblclick", manualInput);
       canvasContainer.removeEventListener("keydown", manualInput);
-      map.off("moveend", refreshSafety);
+      map.off("moveend", onMoveEnd);
       map.off("idle", onMapIdle);
+      map.off("sourcedata", onSourceData);
       scheduleSafetyRefreshRef.current = null;
       if (safetyRetryTimer !== null) window.clearTimeout(safetyRetryTimer);
       map.remove();
       mapRef.current = null;
     };
-  }, [changeFollow, scheduleAutoRecenter, reapplyMapTheme, evaluateAverageSpeedZone]);
+  }, [changeFollow, scheduleAutoRecenter, reapplyMapTheme, refreshStreetLabels, evaluateAverageSpeedZone]);
 
   useEffect(() => () => {
     if (watchRef.current !== null) navigator.geolocation.clearWatch(watchRef.current);

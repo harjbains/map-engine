@@ -1,5 +1,6 @@
 import { MAP_INTERFACES, type AverageSpeedZoneColor, type InstallPromptEvent, type OfflinePack, type SafetyOverlayToggleKey, type Settings } from "./config";
 import { AVERAGE_SPEED_ZONE_PALETTES } from "./safety-layers";
+import { streetNameDensityLabel } from "./street-label-engine";
 
 type ToggleableSettingKey =
   | SafetyOverlayToggleKey
@@ -196,6 +197,18 @@ export function SettingsPanel({ settings, offlinePack, packRadius, packProgress,
             <Toggle label="Automatic zoom" checked={settings.autoZoom} onChange={onAutoZoom} />
             <Toggle label="Show GPS speed" checked={settings.showSpeed} onChange={(value) => onToggle("showSpeed", value)} />
             <Toggle label="Show 3D buildings" checked={settings.showBuildings} onChange={(value) => onToggle("showBuildings", value)} />
+            <label className="range-setting">
+              <span>Street name density <b>{Math.round(settings.streetNameDensity)}% · {streetNameDensityLabel(settings.streetNameDensity)}</b></span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value={settings.streetNameDensity}
+                onChange={(event) => onBatchSettings({ streetNameDensity: Number(event.target.value) })}
+              />
+            </label>
+            <p className="settings-note">Lower values hide minor side-street clutter while keeping junctions along the road you are travelling on visible. Each street name appears once in view and repositions automatically if it moves off screen.</p>
             <Toggle label="Show landmarks ahead" checked={settings.showLandmarks} onChange={(value) => onToggle("showLandmarks", value)} />
             <Toggle label="Show recorded pickups" checked={settings.showPickups} onChange={(value) => onToggle("showPickups", value)} />
             <Toggle label="Live traffic congestion" checked={settings.liveTraffic} onChange={onLiveTraffic} />

@@ -53,6 +53,12 @@ export function normalizeMapInterface(value: unknown): MapInterface {
   return "classic";
 }
 
+export function normalizeStreetNameDensity(value: unknown): number {
+  const numeric = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(numeric)) return 55;
+  return Math.max(0, Math.min(100, Math.round(numeric / 5) * 5));
+}
+
 export type SafetyOverlayToggleKey =
   | "showTrafficSignals"
   | "showSpeedCameras"
@@ -98,6 +104,7 @@ export type Settings = {
   showPickups: boolean;
   liveTraffic: boolean;
   trafficSensitivity: number;
+  streetNameDensity: number;
   routeProfile: RouteProfile;
   pitch: number;
 };
@@ -148,6 +155,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showPickups: true,
   liveTraffic: true,
   trafficSensitivity: 55,
+  streetNameDensity: 55,
   routeProfile: "fast",
   pitch: 55,
 };
@@ -161,7 +169,7 @@ export const STORAGE_KEYS = {
   locationGranted: "map-engine-location-granted-v1",
 } as const;
 
-export const APP_VERSION = "v3.4.6";
+export const APP_VERSION = "v3.4.7";
 export const ROUTE_TIMEOUT_MS = 18_000;
 export const DEFAULT_START = { longitude: -2.152557, latitude: 52.556476, zoom: 15.3 } as const;
 

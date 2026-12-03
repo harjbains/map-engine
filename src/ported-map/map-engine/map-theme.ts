@@ -1,5 +1,6 @@
 import type maplibregl from "maplibre-gl";
 import type { MapInterface } from "./config";
+import { SMART_ROAD_NAME_LAYER } from "./street-label-engine.ts";
 
 export const ROAD_WIDTH_SCALE = 0.528;
 export const B_ROAD_WIDTH_SCALE = 0.528;
@@ -654,6 +655,9 @@ export function applyMapTheme(map: maplibregl.Map, darkMode: boolean, mapInterfa
   const paints = MAP_THEME_PAINTS[mapInterface][mode];
   for (const [layer, property, value] of paints) {
     if (map.getLayer(layer)) map.setPaintProperty(layer, property, value as never);
+    if (layer === "road-name" && map.getLayer(SMART_ROAD_NAME_LAYER)) {
+      map.setPaintProperty(SMART_ROAD_NAME_LAYER, property, value as never);
+    }
   }
 
   const routeColors = ROUTE_THEME_COLORS[mapInterface][mode];
@@ -681,6 +685,14 @@ export function applyMapTheme(map: maplibregl.Map, darkMode: boolean, mapInterfa
     map.setLayoutProperty("road-name", "text-optional", true);
     map.setLayoutProperty("road-name", "text-letter-spacing", typo.roadName.letterSpacing);
     map.setLayoutProperty("road-name", "text-size", typo.roadName.size);
+    if (map.getLayer(SMART_ROAD_NAME_LAYER)) {
+      map.setLayoutProperty("road-name", "visibility", "none");
+    }
+  }
+  if (map.getLayer(SMART_ROAD_NAME_LAYER)) {
+    map.setLayoutProperty(SMART_ROAD_NAME_LAYER, "text-font", typo.roadName.font);
+    map.setLayoutProperty(SMART_ROAD_NAME_LAYER, "text-letter-spacing", typo.roadName.letterSpacing);
+    map.setLayoutProperty(SMART_ROAD_NAME_LAYER, "text-size", typo.roadName.size);
   }
 
   for (const layer of PLACE_LAYERS) {

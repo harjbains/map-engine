@@ -159,3 +159,16 @@ test("every interface defines matching paint property sets and distinct browser 
   assert.notEqual(getBrowserThemeColor(false, "classic"), getBrowserThemeColor(false, "google"));
   assert.notEqual(getBrowserThemeColor(true, "google"), getBrowserThemeColor(true, "uber"));
 });
+
+test("applyMapTheme mirrors road-name styles to road-name-smart and hides raw road-name", () => {
+  const { map, paint, layout } = createFakeMap([...ALL_THEMED_LAYERS, "road-name-smart"]);
+  applyMapTheme(map, false, "uber");
+  assert.equal(layout.get("road-name")?.["visibility"], "none");
+  assert.equal(paint.get("road-name-smart")?.["text-color"], "#141414");
+  assert.deepEqual(layout.get("road-name-smart")?.["text-font"], ["Noto Sans Bold"]);
+
+  applyMapTheme(map, true, "google");
+  assert.equal(layout.get("road-name")?.["visibility"], "none");
+  assert.equal(paint.get("road-name-smart")?.["text-color"], "#dadce0");
+  assert.deepEqual(layout.get("road-name-smart")?.["text-font"], ["Noto Sans Regular"]);
+});

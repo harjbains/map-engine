@@ -64,7 +64,7 @@ export function toggleAreaView(map: maplibregl.Map, centre: Point, radiusMiles =
   return fitted;
 }
 
-const ROAD_LABEL_LAYERS = ["road-name", "route-motorway", "route-a", "route-b"];
+const ROAD_LABEL_LAYERS = ["road-name-smart", "road-name", "route-motorway", "route-a", "route-b"];
 const ARRIVAL_TIME_FORMATTER = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
 
 export function distanceKm(a: Point, b: Point) {
