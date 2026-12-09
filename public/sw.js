@@ -1,4 +1,4 @@
-const SHELL_CACHE = "map-engine-shell-v3-4-7";
+const SHELL_CACHE = "map-engine-shell-v3-4-8";
 const MAP_CACHE = "map-engine-map-v1";
 
 const scopeUrl = new URL(self.registration.scope);
@@ -64,7 +64,8 @@ self.addEventListener("fetch", (event) => {
       if (event.request.mode === "navigate") {
         try {
           const response = await fetch(event.request, { cache: "no-store" });
-          if (response.ok) await cache.put(`${scopePath}/`, response.clone());
+          const isHome = url.pathname === `${scopePath}/` || url.pathname === `${scopePath}/index.html`;
+          if (response.ok && isHome) await cache.put(`${scopePath}/`, response.clone());
           return response;
         } catch {
           return await cache.match(event.request, { ignoreSearch: true }) ?? await cache.match(`${scopePath}/`) ?? new Response("Offline", { status: 503 });

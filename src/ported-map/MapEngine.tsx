@@ -1380,6 +1380,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
         >
           {is3d ? "3D" : "2D"}
         </button>
+        <a className="drivermap-button" href="drivermap.html" aria-label="Open DriverMap postcode screensaver" title="DriverMap">M</a>
         <button className="area-button" aria-pressed={areaActive} onClick={() => { const m = mapRef.current; if (!m) return; manualZoomRef.current = toggleAreaView(m, latestFixRef.current ?? mapCentre(m), 10); }} aria-label="Show towns and cities within 10 miles"><svg className="icon-expand" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><svg className="icon-collapse" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
       </div>
 
