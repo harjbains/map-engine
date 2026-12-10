@@ -37,10 +37,11 @@ export function PostcodeWatermark({ latitude, longitude }: Props) {
     if (next.distance < currentDistance * 0.8) shown.current = next.code;
   }
   const code = shown.current;
+  const areas = (BIRMINGHAM_POSTCODES.find((postcode) => postcode.code === code)?.areas ?? "").replaceAll(" · ", " • ");
   return (
     <div className="postcode-watermark" aria-hidden="true">
-      <span className="postcode-watermark-left">{code}</span>
-      <span className="postcode-watermark-right">{code}</span>
+      <span className="postcode-watermark-left"><b>{code}</b><small>{areas}</small></span>
+      <span className="postcode-watermark-right"><b>{code}</b><small>{areas}</small></span>
     </div>
   );
 }
