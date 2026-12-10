@@ -103,6 +103,7 @@ export type Settings = {
   showLandmarks: boolean;
   showPickups: boolean;
   liveTraffic: boolean;
+  postcodeWatermark: boolean;
   trafficSensitivity: number;
   streetNameDensity: number;
   routeProfile: RouteProfile;
@@ -154,6 +155,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showLandmarks: true,
   showPickups: true,
   liveTraffic: true,
+  postcodeWatermark: true,
   trafficSensitivity: 55,
   streetNameDensity: 55,
   routeProfile: "fast",

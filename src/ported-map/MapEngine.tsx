@@ -12,6 +12,7 @@ import { DestinationSearch } from "./map-engine/DestinationSearch";
 import { MapHeader } from "./map-engine/MapHeader";
 import { MapLegend } from "./map-engine/MapLegend";
 import { PostcodeLookup } from "./map-engine/PostcodeLookup";
+import { PostcodeWatermark } from "./map-engine/PostcodeWatermark";
 import { SettingsPanel } from "./map-engine/SettingsPanel";
 import { V3UberOverlay } from "../map/V3UberOverlay";
 import type { UberDashboard, WeeklySummary } from "../uber/types";
@@ -1269,6 +1270,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   return (
     <main className={`drive-shell ${shellInterfaceClass}${dashboard ? " uber-active" : ""}`}>
       <div ref={mapNode} className="map-surface" aria-label="Live Map Engine road map" />
+      {settings.postcodeWatermark && <PostcodeWatermark latitude={fix?.latitude ?? null} longitude={fix?.longitude ?? null} />}
       <div ref={vehicleElementRef} className="vehicle-map-marker" aria-label="Vehicle position" hidden={!fix} />
       <MapHeader
         darkMode={settings.darkMode}
@@ -1465,6 +1467,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
           onBatchSettings={updateSettings}
           onDefault3d={(value) => { updateSettings({ default3d: value }); is3dRef.current = value; setIs3d(value); }}
           onAutoZoom={(value) => { if (value) manualZoomRef.current = null; updateSettings({ autoZoom: value }); }}
+          onPostcodeWatermark={(value) => updateSettings({ postcodeWatermark: value })}
           onLiveTraffic={(value) => {
             traffic.reset(value);
             updateSettings({ liveTraffic: value });

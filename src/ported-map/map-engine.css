@@ -119,6 +119,11 @@
 .postcode-lookup-panel button { flex:0 0 auto; width:38px; height:38px; border:0; border-radius:50%; background:#e6e9e7; color:#354249; font-size:24px; line-height:1; cursor:pointer; }
 .vehicle-chevron { display:none; }
 .vehicle-map-marker { position:absolute; left:0; top:0; z-index:1; width:38px; height:38px; border:3px solid #d43d36; border-radius:50%; background:#fffaf8; box-shadow:0 3px 8px rgba(0,0,0,.48),inset 0 0 0 2px rgba(255,255,255,.9); color:#d43d36; pointer-events:none; transform-origin:center; }
+.postcode-watermark { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:hidden; }
+.postcode-watermark span { position:absolute; top:65%; transform:translate(-50%,-50%); font-size:clamp(56px,13vmin,170px); font-weight:950; letter-spacing:-.05em; line-height:1; color:rgba(255,255,255,.2); text-shadow:0 0 18px rgba(0,0,0,.35); white-space:nowrap; }
+.postcode-watermark-left { left:18%; }
+.postcode-watermark-right { left:82%; }
+.drive-shell:not(.dark):not(.classic-dark) .postcode-watermark span { color:rgba(20,35,45,.18); text-shadow:none; }
 .vehicle-map-marker[hidden] { display:none; }
 .drive-controls { z-index:4; }
 .header-actions button.active { border-color:#398957; color:#287848; background:rgba(239,249,241,.3); box-shadow:0 0 0 3px rgba(57,137,87,.14),0 8px 28px rgba(42,48,50,.18); }

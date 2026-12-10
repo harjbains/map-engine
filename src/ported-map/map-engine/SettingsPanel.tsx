@@ -29,6 +29,7 @@ type SettingsPanelProps = {
   onDefault3d: (value: boolean) => void;
   onAutoZoom: (value: boolean) => void;
   onLiveTraffic: (value: boolean) => void;
+  onPostcodeWatermark: (value: boolean) => void;
   onPitch: (pitch: number) => void;
   onInstall: () => void;
   onShowLegend?: () => void;
@@ -72,7 +73,7 @@ const ALL_OVERLAYS_ON: Record<SafetyOverlayToggleKey, boolean> = {
 
 const ZONE_COLOR_KEYS: AverageSpeedZoneColor[] = ["magenta", "amber", "cyan", "lime"];
 
-export function SettingsPanel({ settings, offlinePack, packRadius, packProgress, packError, trafficConfigured, installPrompt, onClose, onRemoveOfflineArea, onSetPackRadius, onCancelDownload, onSaveOfflineArea, onToggle, onBatchSettings, onDefault3d, onAutoZoom, onLiveTraffic, onPitch, onInstall, onShowLegend }: SettingsPanelProps) {
+export function SettingsPanel({ settings, offlinePack, packRadius, packProgress, packError, trafficConfigured, installPrompt, onClose, onRemoveOfflineArea, onSetPackRadius, onCancelDownload, onSaveOfflineArea, onToggle, onBatchSettings, onDefault3d, onAutoZoom, onLiveTraffic, onPostcodeWatermark, onPitch, onInstall, onShowLegend }: SettingsPanelProps) {
   const progressPercent = packProgress?.total ? Math.round(packProgress.done / packProgress.total * 100) : 0;
   const isEssentialsPreset = (Object.keys(ESSENTIAL_OVERLAYS) as SafetyOverlayToggleKey[]).every((key) => settings[key] === ESSENTIAL_OVERLAYS[key]);
   const isAllOnPreset = (Object.keys(ALL_OVERLAYS_ON) as SafetyOverlayToggleKey[]).every((key) => settings[key] === true);
@@ -211,6 +212,7 @@ export function SettingsPanel({ settings, offlinePack, packRadius, packProgress,
             <p className="settings-note">Lower values hide minor side-street clutter while keeping junctions along the road you are travelling on visible. Each street name appears once in view and repositions automatically if it moves off screen.</p>
             <Toggle label="Show landmarks ahead" checked={settings.showLandmarks} onChange={(value) => onToggle("showLandmarks", value)} />
             <Toggle label="Show recorded pickups" checked={settings.showPickups} onChange={(value) => onToggle("showPickups", value)} />
+            <Toggle label="Postcode watermark" checked={settings.postcodeWatermark} onChange={onPostcodeWatermark} />
             <Toggle label="Live traffic congestion" checked={settings.liveTraffic} onChange={onLiveTraffic} />
             {settings.liveTraffic && trafficConfigured && (
               <>
