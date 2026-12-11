@@ -122,7 +122,7 @@
 .postcode-watermark { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:hidden; }
 .postcode-watermark span { position:absolute; top:65%; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; max-width:30vw; font-size:clamp(42px,9.75vmin,127px); line-height:1; color:rgba(255,255,255,.72); text-shadow:0 0 3px rgba(0,0,0,.8),0 0 12px rgba(0,0,0,.55); }
 .postcode-watermark b { font-weight:950; letter-spacing:-.05em; white-space:nowrap; }
-.postcode-watermark small { margin-top:.08em; font-size:.22em; font-weight:850; letter-spacing:.02em; line-height:1.15; text-align:center; text-shadow:inherit; }
+.postcode-watermark small { margin-top:.08em; font-size:.34em; font-weight:850; letter-spacing:.02em; line-height:1.15; text-align:center; text-shadow:inherit; }
 .postcode-watermark-left { left:18%; }
 .postcode-watermark-right { left:82%; }
 .drive-shell:not(.dark):not(.classic-dark) .postcode-watermark span { color:rgba(20,35,45,.7); text-shadow:0 0 3px rgba(255,255,255,.85),0 0 10px rgba(255,255,255,.6); }
