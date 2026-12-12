@@ -252,8 +252,12 @@ function createSpeedBumpImage() {
   return context.getImageData(0, 0, canvas.width, canvas.height);
 }
 
+export const AVERAGE_SPEED_ZONE_SOURCE = "average-speed-zones";
+
 export function ensureSafetyLayers(map: maplibregl.Map) {
   if (!map.getSource("safety-overlays")) map.addSource("safety-overlays", { type: "geojson", data: EMPTY_SAFETY_DATA as never });
+  // Zones get their own source so area refreshes of the safety overlay can never wipe them.
+  if (!map.getSource(AVERAGE_SPEED_ZONE_SOURCE)) map.addSource(AVERAGE_SPEED_ZONE_SOURCE, { type: "geojson", data: EMPTY_SAFETY_DATA as never, tolerance: 0.2 });
   const trafficLightImage = createTrafficLightImage();
   if (trafficLightImage && !map.hasImage(TRAFFIC_LIGHT_IMAGE)) map.addImage(TRAFFIC_LIGHT_IMAGE, trafficLightImage, { pixelRatio: 3 });
   const oneWayArrowImage = createOneWayArrowImage();
@@ -270,9 +274,9 @@ export function ensureSafetyLayers(map: maplibregl.Map) {
   };
   const avgPalette = AVERAGE_SPEED_ZONE_PALETTES.magenta;
   // Smooth continuous solid Magenta highlight for Average Speed Zones (no dashed segments)
-  add({ id: "safety-average-speed-casing", type: "line", source: "safety-overlays", minzoom: 10.5, filter: ["==", ["get", "kind"], "average_speed_zone"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": avgPalette.casing, "line-width": ["interpolate", ["linear"], ["zoom"], 10.5, 4.5, 14, 9, 17, 15], "line-opacity": 0.85 } });
-  add({ id: "safety-average-speed-line", type: "line", source: "safety-overlays", minzoom: 10.5, filter: ["==", ["get", "kind"], "average_speed_zone"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": avgPalette.line, "line-width": ["interpolate", ["linear"], ["zoom"], 10.5, 3, 14, 6.2, 17, 11], "line-opacity": 0.92 } });
-  add({ id: "safety-average-speed-label", type: "symbol", source: "safety-overlays", minzoom: 12.5, filter: ["==", ["get", "kind"], "average_speed_zone"], layout: { "symbol-placement": "line", "symbol-spacing": 320, "text-field": ["get", "label"], "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 12.5, 8.5, 17, 10.5], "text-allow-overlap": false, "text-ignore-placement": false }, paint: { "text-color": avgPalette.text, "text-halo-color": avgPalette.halo, "text-halo-width": 3.5 } });
+  add({ id: "safety-average-speed-casing", type: "line", source: AVERAGE_SPEED_ZONE_SOURCE, minzoom: 9, filter: ["==", ["get", "kind"], "average_speed_zone"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": avgPalette.casing, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 3.5, 14, 9, 17, 15], "line-opacity": 0.85 } });
+  add({ id: "safety-average-speed-line", type: "line", source: AVERAGE_SPEED_ZONE_SOURCE, minzoom: 9, filter: ["==", ["get", "kind"], "average_speed_zone"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": avgPalette.line, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 2, 14, 6.2, 17, 11], "line-opacity": 0.92 } });
+  add({ id: "safety-average-speed-label", type: "symbol", source: AVERAGE_SPEED_ZONE_SOURCE, minzoom: 12.5, filter: ["==", ["get", "kind"], "average_speed_zone"], layout: { "symbol-placement": "line", "symbol-spacing": 320, "text-field": ["get", "label"], "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 12.5, 8.5, 17, 10.5], "text-allow-overlap": false, "text-ignore-placement": false }, paint: { "text-color": avgPalette.text, "text-halo-color": avgPalette.halo, "text-halo-width": 3.5 } });
   add({ id: "safety-restricted-casing", type: "line", source: "safety-overlays", minzoom: 13, filter: ["==", ["get", "kind"], "restricted"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#8a5965", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 6, 17, 18], "line-opacity": 0.82 } });
   add({ id: "safety-restricted-line", type: "line", source: "safety-overlays", minzoom: 13, filter: ["==", ["get", "kind"], "restricted"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ef9db0", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 3.5, 17, 11], "line-opacity": 0.86 } });
   add({ id: "safety-restricted-label", type: "symbol", source: "safety-overlays", minzoom: 13.5, filter: ["==", ["get", "kind"], "restricted"], layout: { "symbol-placement": "line", "symbol-spacing": 300, "text-field": ["get", "label"], "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 13.5, 7, 17, 10], "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": "#59313c", "text-halo-color": "#f6becb", "text-halo-width": 4.5 } });
@@ -347,6 +351,11 @@ export function setDriverAmenitiesVisibility(map: maplibregl.Map, visible: boole
   for (const layer of DRIVER_AMENITY_LAYERS) {
     if (map.getLayer(layer)) map.setLayoutProperty(layer, "visibility", visible ? "visible" : "none");
   }
+}
+
+export function setAverageSpeedZoneData(map: maplibregl.Map, data: SafetyFeatureCollection) {
+  const source = map.getSource(AVERAGE_SPEED_ZONE_SOURCE) as maplibregl.GeoJSONSource | undefined;
+  source?.setData(data as never);
 }
 
 export function setSafetyData(map: maplibregl.Map, data: SafetyFeatureCollection) {

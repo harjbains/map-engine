@@ -29,7 +29,7 @@ export type SafetyFeatureCollection = {
   features: Array<{
     type: "Feature";
     id: string;
-    properties: { kind: SafetyKind; label: string; direction?: number; roadName?: string; speedLimit?: number };
+    properties: { kind: SafetyKind; label: string; direction?: number; roadName?: string; speedLimit?: number; zoneId?: string };
     geometry: SafetyGeometry;
   }>;
 };
@@ -1070,6 +1070,7 @@ export function extractTileAverageSpeedZones(
     properties?: Record<string, unknown> | null;
     geometry?: { type?: string; coordinates?: unknown } | null;
   }>,
+  skipZoneIds: ReadonlySet<string> = new Set(),
 ): SafetyFeatureCollection {
   const features: SafetyFeatureCollection["features"] = [];
   const seenIds = new Set<string>();
@@ -1114,6 +1115,7 @@ export function extractTileAverageSpeedZones(
     if (lines.length === 0) continue;
 
     for (const pair of KNOWN_WEST_MIDLANDS_AVG_SPEED_PAIRS) {
+      if (skipZoneIds.has(pair.id)) continue;
       const hasKeyMatch = keys.length > 0 && pair.roadKeys.some((k) => keys.includes(k));
       if (!hasKeyMatch && keys.length > 0) continue;
 
@@ -1138,85 +1140,10 @@ export function extractTileAverageSpeedZones(
             label: `AVG ${pair.speed} MPH`,
             roadName: pair.roadLabel,
             speedLimit: Number.isFinite(speedLimit) ? speedLimit : undefined,
+            zoneId: pair.id,
           },
           geometry: { type: "LineString", coordinates: clipped },
         });
-      }
-    }
-  }
-
-  return { type: "FeatureCollection", features };
-}
-
-function averageSpeedZoneFeatures(_hazardElements: OverpassElement[], regulationElements: OverpassElement[]): SafetyFeatureCollection {
-  const features: SafetyFeatureCollection["features"] = [];
-  const seenIds = new Set<string>();
-
-  const addZoneCoordinates = (
-    id: string,
-    coordinates: [number, number][],
-    speedStr: string | null,
-    roadLabel: string | null,
-  ) => {
-    if (seenIds.has(id) || coordinates.length < 2) return;
-    seenIds.add(id);
-    const speedLimit = speedStr ? Number(speedStr) : undefined;
-    const label = speedStr ? `AVG ${speedStr} MPH` : "AVG SPEED ZONE";
-    features.push({
-      type: "Feature",
-      id,
-      properties: {
-        kind: "average_speed_zone",
-        label,
-        roadName: roadLabel ?? undefined,
-        speedLimit: Number.isFinite(speedLimit) ? speedLimit : undefined,
-      },
-      geometry: { type: "LineString", coordinates },
-    });
-  };
-
-  // Candidate main-carriageway road ways (exclude roundabouts and link/slip roads)
-  const roadWays = regulationElements.filter((el) => {
-    if (el.type !== "way" || !el.tags?.highway || !Array.isArray(el.geometry) || el.geometry.length < 2) return false;
-    if (el.tags.junction === "roundabout" || el.tags.junction === "circular") return false;
-    if (/_link$/.test(el.tags.highway)) return false;
-    return true;
-  });
-
-  if (roadWays.length === 0) {
-    return { type: "FeatureCollection", features };
-  }
-
-  for (const element of roadWays) {
-    const tags = element.tags ?? {};
-    const coords = (element.geometry ?? []).map(({ lon, lat }) => [lon, lat] as [number, number]);
-    const roadKeys: string[] = [];
-    if (tags.ref) {
-      for (const part of tags.ref.split(/[;/,]+/)) {
-        const cleaned = part.trim().toUpperCase();
-        if (cleaned) roadKeys.push(`ref:${cleaned}`);
-      }
-    }
-    if (tags.name) {
-      roadKeys.push(`name:${tags.name.trim().toLowerCase()}`);
-    }
-    if (roadKeys.length === 0) continue;
-
-    const roadLabel = tags.ref && tags.name && !tags.name.includes(tags.ref)
-      ? `${tags.ref} ${tags.name}`
-      : tags.name ?? tags.ref ?? null;
-
-    // Match exclusively against the official West Midlands Police Average Speed Camera routes
-    for (const pair of KNOWN_WEST_MIDLANDS_AVG_SPEED_PAIRS) {
-      if (!pair.roadKeys.some((k) => roadKeys.includes(k))) continue;
-      const clipped = clipCoordsBetweenCameras(coords, pair.a, pair.b, pair.maxLateralMetres ?? 180);
-      if (clipped) {
-        addZoneCoordinates(
-          `way/${element.id}/${pair.id}/average_speed_zone`,
-          clipped,
-          pair.speed,
-          pair.roadLabel || roadLabel,
-        );
       }
     }
   }
@@ -1385,12 +1312,9 @@ export async function fetchSafetyFeatures(
   };
   if (curated.features.length) publishRestrictions(curated);
 
-  let rawHazardElements: OverpassElement[] = [];
-  let rawRegulationElements: OverpassElement[] = [];
 
   const hazardRequest = fetchOverpass(hazardsQuery, 0, 1_500).then((payload) => {
     const elements = payload.elements ?? [];
-    rawHazardElements = elements;
     const signals = trafficSignalFeatures(elements);
     if (signals.features.length) onTrafficSignals?.(signals);
 
@@ -1411,7 +1335,6 @@ export async function fetchSafetyFeatures(
 
   const regulationRequest = fetchOverpass(regulationsQuery, 300, 1_800).then((payload) => {
     const elements = payload.elements ?? [];
-    rawRegulationElements = elements;
     const busLanes: SafetyFeatureCollection = { type: "FeatureCollection", features: detailFeatures(elements) };
     publishRestrictions(busLanes);
 
@@ -1459,11 +1382,7 @@ export async function fetchSafetyFeatures(
     );
   }
 
-  const avgZones = averageSpeedZoneFeatures(rawHazardElements, rawRegulationElements);
-  if (avgZones.features.length) {
-    onRoadRules?.(avgZones);
-    features.push(...avgZones.features);
-  }
+  // Average speed zones are built separately (lib/average-speed-zones.ts), independent of this area fetch.
 
   const data: SafetyFeatureCollection = { type: "FeatureCollection", features };
   saveSafetyFeatures(centre, radiusMetres, data);

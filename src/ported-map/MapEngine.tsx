@@ -23,7 +23,8 @@ import { applyTrafficSensitivity, collapseAttributionControl, ensureRouteLayers,
 import { applyMapTheme, getBrowserThemeColor, ROUTE_THEME_COLORS } from "./map-engine/map-theme";
 import { ensureSmartRoadNameLayer, updateSmartRoadNames, type LabelAnchor } from "./map-engine/street-label-engine";
 import { ensurePostcodeLayers, postcodeGroupBounds, setPostcodeOverlay } from "./map-engine/postcode-layers";
-import { activeAverageSpeedZoneNearPoint, applySafetyLayerVisibility, ensureSafetyLayers, mergeSafetyData, setSafetyData, speedLimitNearPoint } from "./map-engine/safety-layers";
+import { activeAverageSpeedZoneNearPoint, applySafetyLayerVisibility, ensureSafetyLayers, mergeSafetyData, setAverageSpeedZoneData, setSafetyData, speedLimitNearPoint } from "./map-engine/safety-layers";
+import { loadAverageSpeedZones } from "./lib/average-speed-zones";
 import { useTraffic } from "./map-engine/useTraffic";
 import { useLandmarks } from "./map-engine/useLandmarks";
 import { useViewDebugHud } from "./map-engine/useViewDebugHud";
@@ -80,6 +81,8 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   const lastViewUpdateRef = useRef(0);
   const manualZoomRef = useRef<number | null>(null);
   const safetyDataRef = useRef<SafetyFeatureCollection | null>(null);
+  /** Routed zones + tile fallback for zones not routed yet. Drawn from its own source. */
+  const averageZoneDataRef = useRef<SafetyFeatureCollection | null>(null);
   const cameraAlertRef = useRef<{ id: string; since: number; distanceM: number; averageSpeed: boolean } | null>(null);
   const avgZoneHoldRef = useRef<{ zone: { label: string; speedLimit: number | null; roadName: string | null }; until: number } | null>(null);
   const currentRoadRef = useRef<string | null>(null);
@@ -362,7 +365,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       setAverageSpeedZone(null);
       return;
     }
-    const detected = activeAverageSpeedZoneNearPoint(safetyDataRef.current, point, currentRoadRef.current, 38);
+    const detected = activeAverageSpeedZoneNearPoint(averageZoneDataRef.current, point, currentRoadRef.current, 38);
     const now = Date.now();
     if (detected) {
       avgZoneHoldRef.current = { zone: detected, until: now + 7_500 };
@@ -412,18 +415,38 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     let lastSafetyTime = 0;
     let visibleSafety: SafetyFeatureCollection | null = null;
     let safetyRetryTimer: number | null = null;
-    const showSafety = (data: SafetyFeatureCollection) => {
-      let merged = data;
-      try {
-        if (map.isStyleLoaded() && map.getSource("openmaptiles")) {
-          const tileNameFeatures = map.querySourceFeatures("openmaptiles", { sourceLayer: "transportation_name" });
-          const tileRoadFeatures = map.querySourceFeatures("openmaptiles", { sourceLayer: "transportation" });
-          const tileZones = extractTileAverageSpeedZones([...tileNameFeatures, ...tileRoadFeatures]);
-          if (tileZones.features.length > 0) {
-            merged = mergeSafetyData(data, tileZones);
+    let routedZones: SafetyFeatureCollection = { type: "FeatureCollection", features: [] };
+    let routedZoneIds: ReadonlySet<string> = new Set();
+    let allZonesRouted = false;
+    const publishAverageSpeedZones = () => {
+      let zones = routedZones;
+      // Until a zone has been routed, show a quick approximation from the loaded map tiles.
+      if (!allZonesRouted) {
+        try {
+          if (map.isStyleLoaded() && map.getSource("openmaptiles")) {
+            const tileNameFeatures = map.querySourceFeatures("openmaptiles", { sourceLayer: "transportation_name" });
+            const tileRoadFeatures = map.querySourceFeatures("openmaptiles", { sourceLayer: "transportation" });
+            const tileZones = extractTileAverageSpeedZones([...tileNameFeatures, ...tileRoadFeatures], routedZoneIds);
+            if (tileZones.features.length > 0) zones = mergeSafetyData(routedZones, tileZones);
           }
-        }
-      } catch { /* ignore tile query errors before style ready */ }
+        } catch { /* ignore tile query errors before style ready */ }
+      }
+      averageZoneDataRef.current = zones;
+      setAverageSpeedZoneData(map, zones);
+      if (latestFixRef.current) evaluateAverageSpeedZone(latestFixRef.current);
+    };
+    const zoneLoader = new AbortController();
+    const startAverageSpeedZones = () => {
+      void loadAverageSpeedZones((data, status) => {
+        routedZones = data;
+        routedZoneIds = status.resolved;
+        allZonesRouted = status.pending.size === 0 && status.failed.size === 0;
+        if (map.isStyleLoaded()) publishAverageSpeedZones();
+      }, undefined, zoneLoader.signal).catch(() => { /* keep whatever is cached */ });
+    };
+    const showSafety = (data: SafetyFeatureCollection) => {
+      const merged = data;
+      publishAverageSpeedZones();
       visibleSafety = merged;
       safetyDataRef.current = merged;
       setSafetyData(map, merged);
@@ -496,6 +519,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       const initialCentre = map.getCenter();
       const cachedSafety = readCachedSafetyFeatures({ latitude: initialCentre.lat, longitude: initialCentre.lng });
       if (cachedSafety) showSafety(cachedSafety);
+      startAverageSpeedZones();
       reapplyMapTheme();
       refreshStreetLabels(true);
       setMapReady(true);
@@ -564,6 +588,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       map.off("idle", onMapIdle);
       map.off("sourcedata", onSourceData);
       scheduleSafetyRefreshRef.current = null;
+      zoneLoader.abort();
       if (safetyRetryTimer !== null) window.clearTimeout(safetyRetryTimer);
       map.remove();
       mapRef.current = null;
