@@ -191,10 +191,14 @@ export function OfferMapModal({ offer, live = false, onClose, onNext }: { offer:
             </div>
           </article>
 
+          <div className="offer-trip offer-total" aria-label="Total">
+            <span>TOTAL</span>
+            <strong>{formatLeg(rates.totalMinutes, rates.totalMiles)}</strong>
+          </div>
+
           <dl className="offer-rates">
             <div><dt>Per mile</dt><dd>{rates.pencePerMile === null ? "–" : formatPounds(rates.pencePerMile)}</dd></div>
             <div><dt>Per hour</dt><dd>{rates.pencePerHour === null ? "–" : formatPounds(rates.pencePerHour)}</dd></div>
-            <div><dt>Total</dt><dd>{formatLeg(rates.totalMinutes, rates.totalMiles)}</dd></div>
           </dl>
         </div>
 
