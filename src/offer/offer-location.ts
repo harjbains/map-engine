@@ -21,59 +21,71 @@ function point(value: { latitude?: number | null; longitude?: number | null } | 
   return { latitude, longitude, precision };
 }
 
+/** "dy101db" -> "DY10 1DB". A district-only code such as "WV14" or "DY3" is left whole. */
 export function normalisePostcode(postcode: string) {
-  const compact = postcode.toUpperCase().replace(/\s+/g, "");
-  return compact.length > 3 ? `${compact.slice(0, -3)} ${compact.slice(-3)}` : compact;
+  const compact = postcode.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return compact.length >= 5 ? `${compact.slice(0, -3)} ${compact.slice(-3)}` : compact;
 }
 
 // West Midlands postcode areas, whose districts are all numeric.
 const NUMERIC_DISTRICT_AREAS = ["WV", "WS", "DY", "CV", "WR", "ST", "TF", "B"];
-const OCR_DIGITS: Record<string, string> = { O: "0", I: "1", L: "1" };
+const OCR_DIGITS: Record<string, string> = { O: "0", Q: "0", D: "0", I: "1", L: "1" };
+const toDigits = (value: string) => value.replace(/[OQDIL]/g, (letter) => OCR_DIGITS[letter] ?? letter);
+const toLetters = (value: string) => value.replace(/0/g, "O").replace(/1/g, "I").replace(/5/g, "S").replace(/8/g, "B");
 
 /**
- * Fixes common OCR misreads in a West Midlands postcode ("WVi0 8QR" -> "WV10 8QR"):
- * O -> 0 and I/L -> 1 in the district and in the first character of the inward code.
- * Returns null when nothing would change.
+ * Fixes OCR misreads by position in a West Midlands postcode: the district and
+ * the first inward character are digits, the last two inward characters are
+ * letters. "wV6 OPQ" -> "WV6 0PQ", "WVi0 8QR" -> "WV10 8QR".
+ * Returns null when nothing would change or the area isn't known.
  */
 export function correctOcrPostcode(postcode: string): string | null {
-  const compact = postcode.toUpperCase().replace(/\s+/g, "");
+  const compact = postcode.toUpperCase().replace(/[^A-Z0-9]/g, "");
   const area = NUMERIC_DISTRICT_AREAS.find((code) => compact.startsWith(code));
   if (!area) return null;
-  const fix = (value: string) => value.replace(/[OIL]/g, (letter) => OCR_DIGITS[letter] ?? letter);
-  const hasInward = compact.length >= area.length + 4;
-  const district = compact.slice(area.length, hasInward ? -3 : undefined);
-  const inward = hasInward ? compact.slice(-3) : "";
-  const corrected = area + fix(district) + (inward ? fix(inward[0] ?? "") + inward.slice(1) : "");
+  const rest = compact.slice(area.length);
+  // Full postcode: district of 1-2 chars, then 3 inward chars. Otherwise district only.
+  const full = rest.length >= 4 && rest.length <= 5;
+  const district = full ? rest.slice(0, -3) : rest;
+  if (district.length < 1 || district.length > 2) return null;
+  const inward = full ? rest.slice(-3) : "";
+  const corrected = area + toDigits(district) + (full ? toDigits(inward.slice(0, 1)) + toLetters(inward.slice(1)) : "");
   const result = normalisePostcode(corrected);
   return result === normalisePostcode(compact) ? null : result;
 }
 
-/**
- * Places a postcode from an offer card on the map. Uber still prints some
- * retired postcodes (e.g. DY10 1DB, retired 2021), so a 404 that carries the
- * retired postcode's position is used, and failing that the district centre.
- */
-export async function resolveOfferPostcode(postcode: string, signal?: AbortSignal, fetchImpl: FetchLike = fetch): Promise<ResolvedPoint | null> {
-  const found = await resolveExactPostcode(postcode, signal, fetchImpl);
-  if (found) return found;
-  const corrected = correctOcrPostcode(postcode);
-  return corrected ? resolveExactPostcode(corrected, signal, fetchImpl) : null;
+const POSTCODE_IN_TEXT = /\b((?:WV|WS|DY|CV|WR|ST|TF|B)[0-9OQDIL]{1,2})\s*([0-9OQDIL][A-Z0-9]{2})?\s*$/i;
+
+/** A postcode at the end of an OCR address line ("58 Carter Road, Wolverhampton, wV6 OPQ"), corrected. */
+export function postcodeFromText(text: string | null | undefined): string | null {
+  const match = text?.trim().match(POSTCODE_IN_TEXT);
+  if (!match?.[1]) return null;
+  const raw = `${match[1]} ${match[2] ?? ""}`.trim();
+  return correctOcrPostcode(raw) ?? normalisePostcode(raw);
 }
 
-async function resolveExactPostcode(postcode: string, signal: AbortSignal | undefined, fetchImpl: FetchLike): Promise<ResolvedPoint | null> {
+/**
+ * Places a postcode from an offer card on the map. Tries, in order: the postcode
+ * as read, the OCR-corrected postcode, a retired postcode's old position (Uber
+ * still prints some, e.g. DY10 1DB), and finally the district centre.
+ */
+export async function resolveOfferPostcode(postcode: string, signal?: AbortSignal, fetchImpl: FetchLike = fetch): Promise<ResolvedPoint | null> {
   const normalised = normalisePostcode(postcode);
   if (!normalised) return null;
+  const corrected = correctOcrPostcode(normalised);
   const init: RequestInit = { headers: { Accept: "application/json" } };
   if (signal) init.signal = signal;
 
-  const response = await fetchImpl(`${POSTCODES_IO}/postcodes/${encodeURIComponent(normalised)}`, init);
-  if (response.ok || response.status === 404) {
+  for (const candidate of [normalised, corrected]) {
+    if (!candidate || !candidate.includes(" ")) continue;
+    const response = await fetchImpl(`${POSTCODES_IO}/postcodes/${encodeURIComponent(candidate)}`, init);
+    if (!response.ok && response.status !== 404) continue;
     const body = await response.json() as PostcodesIoBody;
     const found = point(body.result, "postcode") ?? point(body.terminated, "retired-postcode");
     if (found) return found;
   }
 
-  const outcode = normalised.split(" ")[0];
+  const outcode = (corrected ?? normalised).split(" ")[0];
   if (!outcode) return null;
   const district = await fetchImpl(`${POSTCODES_IO}/outcodes/${encodeURIComponent(outcode)}`, init);
   if (!district.ok) return null;

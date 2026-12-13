@@ -3,7 +3,7 @@ import maplibregl from "maplibre-gl";
 import { styleJsonUrl } from "../ported-map/lib/mapbox-client";
 import { mapResourceUrl } from "../ported-map/lib/map-resource-url";
 import { calculateRoute } from "../ported-map/lib/routing";
-import { resolveOfferPostcode, straightLineMiles, type ResolvedPoint } from "./offer-location.js";
+import { correctOcrPostcode, postcodeFromText, resolveOfferPostcode, straightLineMiles, type ResolvedPoint } from "./offer-location.js";
 import { formatLeg, formatPounds, offerRates } from "./offer-metrics.js";
 import type { OfferLocation, OfferSnapshot } from "./types.js";
 import "../dashboard/uber-panels.css";
@@ -41,14 +41,21 @@ function drawLine(map: maplibregl.Map, coordinates: [number, number][], dashed: 
 
 async function placeLocation(location: OfferLocation, signal: AbortSignal): Promise<ResolvedPoint | null> {
   if (typeof location.lat === "number" && typeof location.lon === "number") return { latitude: location.lat, longitude: location.lon, precision: "postcode" };
-  if (!location.postcode) return null;
-  return resolveOfferPostcode(location.postcode, signal).catch(() => null);
+  const postcode = displayPostcode(location);
+  if (!postcode) return null;
+  return resolveOfferPostcode(postcode, signal).catch(() => null);
+}
+
+/** The postcode to show and place: as sent (OCR-corrected), or read from the end of the address line. */
+function displayPostcode(location: OfferLocation): string | null {
+  if (location.postcode) return correctOcrPostcode(location.postcode) ?? location.postcode.toUpperCase();
+  return postcodeFromText(location.name);
 }
 
 function precisionNote(point: ResolvedPoint | null) {
   if (!point) return "Postcode not found";
   if (point.precision === "retired-postcode") return "Retired postcode, placed at its old position";
-  if (point.precision === "district") return "Placed at the district centre";
+  if (point.precision === "district") return "Approximate: district centre";
   return null;
 }
 
@@ -141,7 +148,7 @@ export function OfferMapModal({ offer, live = false, onClose, onNext }: { offer:
       for (const marker of markers) marker.remove();
     };
     // Re-place only when a location changes, e.g. the destination arrives in a later frame.
-  }, [offer.id, offer.pickup.postcode, offer.pickup.lat, offer.pickup.lon, offer.destination.postcode, offer.destination.lat, offer.destination.lon]);
+  }, [offer.id, displayPostcode(offer.pickup), offer.pickup.lat, offer.pickup.lon, displayPostcode(offer.destination), offer.destination.lat, offer.destination.lon]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
@@ -170,7 +177,7 @@ export function OfferMapModal({ offer, live = false, onClose, onNext }: { offer:
               <small>PICKUP · {formatLeg(offer.pickupMinutes, offer.pickupMiles)}</small>
               <strong>{offer.pickup.name ?? "Address not read"}</strong>
               {offer.pickup.area && <span className="offer-area">{offer.pickup.area}</span>}
-              {offer.pickup.postcode && <span className="offer-postcode">{offer.pickup.postcode}</span>}
+              {displayPostcode(offer.pickup) && <span className="offer-postcode">{displayPostcode(offer.pickup)}</span>}
               {pickupNote && <em>{pickupNote}</em>}
             </div>
           </article>
@@ -186,7 +193,7 @@ export function OfferMapModal({ offer, live = false, onClose, onNext }: { offer:
               <small>DESTINATION</small>
               <strong>{offer.destination.name ?? "Address not read"}</strong>
               {offer.destination.area && <span className="offer-area">{offer.destination.area}</span>}
-              {offer.destination.postcode && <span className="offer-postcode">{offer.destination.postcode}</span>}
+              {displayPostcode(offer.destination) && <span className="offer-postcode">{displayPostcode(offer.destination)}</span>}
               {destinationNote && <em>{destinationNote}</em>}
             </div>
           </article>

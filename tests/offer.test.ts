@@ -1,7 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
-import { correctOcrPostcode, normalisePostcode, resolveOfferPostcode, straightLineMiles } from "../src/offer/offer-location.js";
+import { correctOcrPostcode, normalisePostcode, postcodeFromText, resolveOfferPostcode, straightLineMiles } from "../src/offer/offer-location.js";
 import { formatPounds, offerRates } from "../src/offer/offer-metrics.js";
 import { DUMMY_OFFERS } from "../src/offer/dummy-offers.js";
 
@@ -118,4 +118,41 @@ test("resolveOfferPostcode retries once with the OCR-corrected postcode", async 
   });
   assert.deepEqual(point, { latitude: 52.61, longitude: -2.1, precision: "postcode" });
   assert.ok(urls.some((url) => url.endsWith("/postcodes/WV10%208QR")));
+});
+
+test("normalisePostcode keeps a 4-character district whole", () => {
+  assert.equal(normalisePostcode("WV14"), "WV14");
+  assert.equal(normalisePostcode("wv6 0pq"), "WV6 0PQ");
+  assert.equal(normalisePostcode("B2 4QA"), "B2 4QA");
+});
+
+test("correctOcrPostcode fixes the 20:50 live offer's misreads by position", () => {
+  assert.equal(correctOcrPostcode("wV6 OPQ"), "WV6 0PQ");
+  assert.equal(correctOcrPostcode("WV14"), null);
+  assert.equal(correctOcrPostcode("B26 3QJ"), null);
+  assert.equal(correctOcrPostcode("WS1 1S1"), "WS1 1SI");
+});
+
+test("postcodeFromText reads a postcode off the end of an address line", () => {
+  assert.equal(postcodeFromText("58 Carter Road, Wolverhampton, wV6 OPQ"), "WV6 0PQ");
+  assert.equal(postcodeFromText("30 Foster Avenue, Bilston WV14"), "WV14");
+  assert.equal(postcodeFromText("Kidderminster Town Hall"), null);
+  assert.equal(postcodeFromText(null), null);
+});
+
+test("resolveOfferPostcode places a 4-character district like WV14", async () => {
+  const urls: string[] = [];
+  const point = await resolveOfferPostcode("WV14", undefined, async (url) => {
+    urls.push(url);
+    return url.endsWith("/outcodes/WV14") ? reply(200, { result: { latitude: 52.557, longitude: -2.079 } }) : reply(404, {});
+  });
+  assert.deepEqual(point, { latitude: 52.557, longitude: -2.079, precision: "district" });
+});
+
+test("resolveOfferPostcode tries the corrected full postcode before the district", async () => {
+  const point = await resolveOfferPostcode("wV6 OPQ", undefined, async (url) =>
+    url.endsWith("/postcodes/WV6%200PQ") ? reply(200, { result: { latitude: 52.6, longitude: -2.2 } })
+    : url.includes("/outcodes/") ? reply(200, { result: { latitude: 1, longitude: 1 } })
+    : reply(404, {}));
+  assert.deepEqual(point, { latitude: 52.6, longitude: -2.2, precision: "postcode" });
 });
