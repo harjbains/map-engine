@@ -140,7 +140,8 @@ export function OfferMapModal({ offer, live = false, onClose, onNext }: { offer:
       controller.abort();
       for (const marker of markers) marker.remove();
     };
-  }, [offer]);
+    // Re-place only when a location changes, e.g. the destination arrives in a later frame.
+  }, [offer.id, offer.pickup.postcode, offer.pickup.lat, offer.pickup.lon, offer.destination.postcode, offer.destination.lat, offer.destination.lon]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };

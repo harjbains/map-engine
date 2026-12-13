@@ -56,7 +56,7 @@ test("resolveOfferPostcode places a district-only postcode such as DY3", async (
   assert.deepEqual(point, { latitude: 52.53, longitude: -2.12, precision: "district" });
 });
 
-import { isFreshOffer, offerFromRow } from "../src/offer/live-offers.js";
+import { applyOfferUpdate, isFreshOffer, offerFromRow } from "../src/offer/live-offers.js";
 import { formatLeg } from "../src/offer/offer-metrics.js";
 
 const row = {
@@ -91,4 +91,12 @@ test("formatLeg and offerRates cope with missing values", () => {
   const rates = offerRates(offerFromRow(row));
   assert.equal(rates.pencePerMile, null);
   assert.equal(rates.totalMiles, null);
+});
+
+test("applyOfferUpdate refreshes only the open offer", () => {
+  const open = offerFromRow(row);
+  const filled = { ...row, trip_minutes: 12, destination_name: "Town Hall" };
+  assert.equal(applyOfferUpdate(open, filled)?.tripMinutes, 12);
+  assert.equal(applyOfferUpdate(open, { ...filled, id: "other" }), open);
+  assert.equal(applyOfferUpdate(null, filled), null);
 });
