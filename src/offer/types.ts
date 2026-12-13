@@ -8,14 +8,14 @@ export type OfferCardType = "BLUE" | "BLACK";
 
 export type OfferLocation = {
   /** Place or street from the card's address line, e.g. "Kidderminster Town Hall". */
-  name: string;
+  name: string | null;
   /** Town or district, e.g. "Kidderminster". */
-  area?: string;
+  area?: string | null;
   /** UK postcode as printed: usually full ("DY10 1DB"), sometimes district only ("DY3"). */
-  postcode: string;
+  postcode: string | null;
   /** Optional known position; when absent the postcode is looked up. */
-  lat?: number;
-  lon?: number;
+  lat?: number | null;
+  lon?: number | null;
 };
 
 export type OfferSnapshot = {
@@ -24,15 +24,18 @@ export type OfferSnapshot = {
   capturedAt: string;
   farePence: number;
   /** The "est. holiday entitlement" line on the card, if shown. */
-  holidayPayPence?: number;
+  holidayPayPence?: number | null;
   /** e.g. "UberX", "UberXL", "UberX Exclusive", "Priority". */
-  rideType: string;
-  cardType: OfferCardType;
-  riderRating?: string;
-  pickupMinutes: number;
-  pickupMiles: number;
-  tripMinutes: number;
-  tripMiles: number;
+  rideType: string | null;
+  cardType: OfferCardType | null;
+  riderRating?: string | null;
+  /** OCR can miss any of these on a real card, so they may be null. */
+  pickupMinutes: number | null;
+  pickupMiles: number | null;
+  tripMinutes: number | null;
+  tripMiles: number | null;
+  /** True for offers from UberIntel's dummy generator. */
+  isDummy?: boolean;
   pickup: OfferLocation;
   destination: OfferLocation;
 };
