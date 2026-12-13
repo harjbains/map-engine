@@ -1,0 +1,30 @@
+/* Offer modal: sized for a glance in the Tesla browser (large type, big touch targets). */
+.uber-modal.offer-modal-shell{width:min(1280px,96%);max-height:94%}
+.offer-modal{max-height:94svh;padding:18px 20px}
+.offer-modal header h1{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 0 14px}
+.offer-fare{color:#3df1bf;font-size:clamp(40px,5vw,60px);font-weight:900;line-height:1}
+.offer-type{padding:4px 12px;border:1px solid #1fbfff;border-radius:999px;color:#bfeaff;font-size:clamp(18px,2vw,24px);font-weight:800}
+.offer-close{min-width:56px;min-height:56px;border:1px solid #2a6a88;border-radius:12px;background:#0b2a3b;color:#e0f6ff;font-size:34px;line-height:1;cursor:pointer}
+.offer-body{display:grid;grid-template-columns:minmax(320px,2fr) 3fr;gap:18px;align-items:stretch}
+.offer-details{display:grid;align-content:start;gap:10px}
+.offer-stop{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;padding:12px 14px;border:1px solid #145475;border-radius:12px;background:#071f2d}
+.offer-stop>div{display:grid;gap:5px;min-width:0}
+.offer-stop small{color:#8cd9ff;font-size:15px;font-weight:800;letter-spacing:.06em}
+.offer-stop strong{font-size:clamp(22px,2.4vw,28px);line-height:1.15;overflow-wrap:anywhere}
+.offer-stop em{color:#ffc46b;font-size:13px;font-style:normal}
+.offer-postcode{justify-self:start;padding:3px 10px;border-radius:7px;background:#e9f7ff;color:#04121b;font-size:clamp(20px,2.2vw,26px);font-weight:900;letter-spacing:.04em}
+.offer-badge,.offer-pin{display:grid;place-items:center;width:44px;height:44px;border:3px solid #fff;border-radius:50%;color:#fff;font-size:22px;font-style:normal;font-weight:900;box-shadow:0 3px 12px #0009}
+.offer-badge.pickup,.offer-pin.pickup{background:#10b981}
+.offer-badge.destination,.offer-pin.destination{background:#f43f5e}
+.offer-trip{display:flex;align-items:center;gap:12px;margin-left:34px;padding:6px 0 6px 22px;border-left:4px dashed #1fbfff}
+.offer-trip span{color:#55d0ff;font-size:14px;font-weight:800;letter-spacing:.12em}
+.offer-trip strong{font-size:clamp(20px,2.2vw,26px)}
+.offer-rates{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 0}
+.offer-rates div:last-child{grid-column:1/-1}.offer-rates div{padding:8px 10px;border:1px solid #11678d;border-radius:10px;background:#082536;text-align:center}
+.offer-rates dt{color:#9dc8d7;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.offer-rates dd{margin:4px 0 0;color:#47eebc;font-size:clamp(18px,2vw,24px);font-weight:900}
+.offer-map-wrap{position:relative;min-height:380px;border:1px solid #145475;border-radius:12px;overflow:hidden;background:#0b2230}
+.offer-map-wrap .offer-map{position:absolute;inset:0;width:100%;height:100%}
+.offer-map-status{position:absolute;left:12px;top:12px;margin:0;padding:8px 14px;border-radius:10px;background:rgba(2,12,20,.85);color:#e0f6ff;font-size:clamp(16px,1.8vw,20px);font-weight:800;pointer-events:none}
+.offer-modal footer button{min-height:56px;font-size:17px}
+@media(max-width:820px){.offer-body{grid-template-columns:1fr}.offer-map-wrap{min-height:320px}.uber-modal.offer-modal-shell{width:100%}}

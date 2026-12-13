@@ -1,0 +1,50 @@
+// @ts-nocheck
+import assert from "node:assert/strict";
+import test from "node:test";
+import { normalisePostcode, resolveOfferPostcode, straightLineMiles } from "../src/offer/offer-location.js";
+import { formatPounds, offerRates } from "../src/offer/offer-metrics.js";
+import { DUMMY_OFFERS } from "../src/offer/dummy-offers.js";
+
+const reply = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+
+test("normalisePostcode puts the space before the inward code", () => {
+  assert.equal(normalisePostcode("dy101db"), "DY10 1DB");
+  assert.equal(normalisePostcode(" WV3  7JE "), "WV3 7JE");
+});
+
+test("resolveOfferPostcode uses a live postcode", async () => {
+  const calls: string[] = [];
+  const point = await resolveOfferPostcode("DY6 0EN", undefined, async (url) => { calls.push(url); return reply(200, { result: { latitude: 52.501042, longitude: -2.182971 } }); });
+  assert.deepEqual(point, { latitude: 52.501042, longitude: -2.182971, precision: "postcode" });
+  assert.equal(calls.length, 1);
+});
+
+test("resolveOfferPostcode falls back to a retired postcode's position", async () => {
+  const point = await resolveOfferPostcode("DY10 1DB", undefined, async () => reply(404, { status: 404, terminated: { latitude: 52.386774, longitude: -2.249043 } }));
+  assert.deepEqual(point, { latitude: 52.386774, longitude: -2.249043, precision: "retired-postcode" });
+});
+
+test("resolveOfferPostcode falls back to the district centre", async () => {
+  const point = await resolveOfferPostcode("B1 9ZZ", undefined, async (url) => url.includes("/outcodes/B1")
+    ? reply(200, { result: { latitude: 52.48, longitude: -1.91 } })
+    : reply(404, { status: 404, error: "Postcode not found" }));
+  assert.deepEqual(point, { latitude: 52.48, longitude: -1.91, precision: "district" });
+});
+
+test("resolveOfferPostcode returns null when nothing is found", async () => {
+  assert.equal(await resolveOfferPostcode("ZZ9 9ZZ", undefined, async () => reply(404, {})), null);
+});
+
+test("straightLineMiles measures pickup to destination", () => {
+  const miles = straightLineMiles({ latitude: 52.501042, longitude: -2.182971, precision: "postcode" }, { latitude: 52.386774, longitude: -2.249043, precision: "postcode" });
+  assert.ok(miles > 8 && miles < 8.5, `got ${miles}`);
+});
+
+test("offerRates covers pickup leg and trip together", () => {
+  const rates = offerRates(DUMMY_OFFERS[0]);
+  assert.equal(rates.totalMinutes, 30);
+  assert.equal(rates.totalMiles.toFixed(1), "14.6");
+  assert.equal(rates.pencePerMile, 83);
+  assert.equal(rates.pencePerHour, 2414);
+  assert.equal(formatPounds(1207), "£12.07");
+});

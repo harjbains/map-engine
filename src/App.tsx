@@ -3,6 +3,8 @@ import MapEngine from "./ported-map/MapEngine.js";
 import { createV3SupabaseClient } from "./supabase/client.js";
 import { UberAuthPanel } from "./supabase/AuthPanel.js";
 import { ChangelogModal } from "./dashboard/ChangelogModal.js";
+import { OfferMapModal } from "./offer/OfferMapModal.js";
+import { DUMMY_OFFERS } from "./offer/dummy-offers.js";
 import { UberRepository } from "./uber/repository.js";
 import { UberWeekService } from "./uber/service.js";
 import { deriveEarningsTransition, type EarningsTransition } from "./uber/milestones.js";
@@ -111,6 +113,14 @@ export default function App() {
     (window as any).showChangelog = () => setShowChangelog(true);
   }, []);
 
+  // Offer modal preview with dummy data: open with ?offer=demo or window.showOfferPreview().
+  const [offerIndex, setOfferIndex] = useState<number | null>(() => new URLSearchParams(window.location.search).get("offer") === "demo" ? 0 : null);
+  const closeOffer = useCallback(() => setOfferIndex(null), []);
+
+  useEffect(() => {
+    (window as any).showOfferPreview = () => setOfferIndex(0);
+  }, []);
+
   return (
     <>
       <MapEngine
@@ -136,6 +146,17 @@ export default function App() {
         <div className="uber-modal-backdrop" role="presentation" onMouseDown={() => setShowChangelog(false)}>
           <section className="uber-modal" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
             <ChangelogModal onClose={() => setShowChangelog(false)} />
+          </section>
+        </div>
+      )}
+      {offerIndex !== null && DUMMY_OFFERS[offerIndex] && (
+        <div className="uber-modal-backdrop" role="presentation" onMouseDown={closeOffer}>
+          <section className="uber-modal offer-modal-shell" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
+            <OfferMapModal
+              offer={DUMMY_OFFERS[offerIndex]}
+              onClose={closeOffer}
+              onNext={() => setOfferIndex((index) => ((index ?? 0) + 1) % DUMMY_OFFERS.length)}
+            />
           </section>
         </div>
       )}
