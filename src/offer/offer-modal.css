@@ -2,9 +2,9 @@
 .uber-modal.offer-modal-shell{width:min(1280px,96%);max-height:94%}
 .offer-modal{max-height:94svh;padding:18px 20px}
 .offer-modal header h1{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 0 14px}
-.offer-fare{color:#3df1bf;font-size:clamp(40px,5vw,60px);font-weight:900;line-height:1}
+/* Earnings are kept small and muted: the screen is in view of passengers. */
+.offer-fare{color:#9ed0e3;font-size:clamp(18px,1.8vw,22px);font-weight:800;line-height:1}
 .offer-type{padding:4px 12px;border:1px solid #1fbfff;border-radius:999px;color:#bfeaff;font-size:clamp(18px,2vw,24px);font-weight:800}
-.offer-extra{color:#9ed0e3;font-size:clamp(15px,1.6vw,18px);font-weight:700}
 .offer-area{color:#bfeaff;font-size:clamp(17px,1.8vw,20px);font-weight:600}
 .offer-close{min-width:56px;min-height:56px;border:1px solid #2a6a88;border-radius:12px;background:#0b2a3b;color:#e0f6ff;font-size:34px;line-height:1;cursor:pointer}
 .offer-body{display:grid;grid-template-columns:minmax(320px,2fr) 3fr;gap:18px;align-items:stretch}
@@ -21,10 +21,10 @@
 .offer-trip{display:flex;align-items:center;gap:12px;margin-left:34px;padding:6px 0 6px 22px;border-left:4px dashed #1fbfff}
 .offer-trip span{color:#55d0ff;font-size:14px;font-weight:800;letter-spacing:.12em}
 .offer-trip strong{font-size:clamp(20px,2.2vw,26px)}
-.offer-rates{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 0}
-.offer-rates div:last-child{grid-column:1/-1}.offer-rates div{padding:8px 10px;border:1px solid #11678d;border-radius:10px;background:#082536;text-align:center}
-.offer-rates dt{color:#9dc8d7;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
-.offer-rates dd{margin:4px 0 0;color:#47eebc;font-size:clamp(18px,2vw,24px);font-weight:900}
+.offer-rates{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 0}
+.offer-rates div{display:flex;align-items:baseline;gap:5px;padding:3px 8px;border:1px solid #0f3f57;border-radius:6px;background:#061a26}
+.offer-rates dt{white-space:nowrap;color:#5f8597;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.offer-rates dd{margin:0;color:#7fa5b6;font-size:12px;font-weight:700;white-space:nowrap}
 .offer-map-wrap{position:relative;min-height:380px;border:1px solid #145475;border-radius:12px;overflow:hidden;background:#0b2230}
 .offer-map-wrap .offer-map{position:absolute;inset:0;width:100%;height:100%}
 .offer-map-status{position:absolute;left:12px;top:12px;margin:0;padding:8px 14px;border-radius:10px;background:rgba(2,12,20,.85);color:#e0f6ff;font-size:clamp(16px,1.8vw,20px);font-weight:800;pointer-events:none}

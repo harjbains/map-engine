@@ -156,7 +156,7 @@ export function OfferMapModal({ offer, live = false, onClose, onNext }: { offer:
       <header>
         <div>
           <small>{live ? "LIVE OFFER" : "INCOMING OFFER"}{offer.isDummy ? " (TEST)" : ""} · {cardLabel(offer)}{offer.riderRating ? ` · RIDER ★ ${offer.riderRating}` : ""}{live ? ` · ${new Date(offer.capturedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : ""}</small>
-          <h1><span className="offer-fare">{formatPounds(offer.farePence)}</span> {offer.rideType && <span className="offer-type">{offer.rideType}</span>}{offer.holidayPayPence ? <span className="offer-extra">+{formatPounds(offer.holidayPayPence)} holiday pay</span> : null}</h1>
+          <h1><span className="offer-fare">{formatPounds(offer.farePence)}</span> {offer.rideType && <span className="offer-type">{offer.rideType}</span>}</h1>
         </div>
         <button type="button" className="offer-close" aria-label="Close offer" onClick={onClose}>×</button>
       </header>
@@ -208,10 +208,11 @@ export function OfferMapModal({ offer, live = false, onClose, onNext }: { offer:
         </div>
       </div>
 
-      <footer>
-        {onNext ? <button type="button" onClick={onNext}>NEXT DUMMY OFFER</button> : <span />}
-        <button type="button" className="save" onClick={onClose}>CLOSE</button>
-      </footer>
+      {onNext && (
+        <footer>
+          <button type="button" onClick={onNext} style={{ gridColumn: "1 / -1" }}>NEXT DUMMY OFFER</button>
+        </footer>
+      )}
     </section>
   );
 }
