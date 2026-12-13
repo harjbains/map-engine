@@ -124,7 +124,8 @@
 .postcode-watermark b { font-weight:950; letter-spacing:-.05em; white-space:nowrap; }
 .postcode-watermark small { margin-top:.08em; font-size:.34em; font-weight:850; letter-spacing:.02em; line-height:1.15; text-align:center; text-shadow:inherit; }
 .postcode-watermark-left { left:18%; }
-.postcode-watermark-right { left:82%; }
+/* Anchored from the right so it gets the same room as the left label (left:82% left only 18vw and wrapped the area name). */
+.postcode-watermark span.postcode-watermark-right { left:auto; right:18%; transform:translate(50%,-50%); }
 .drive-shell:not(.dark):not(.classic-dark) .postcode-watermark span { color:rgba(20,35,45,.7); text-shadow:0 0 3px rgba(255,255,255,.85),0 0 10px rgba(255,255,255,.6); }
 .vehicle-map-marker[hidden] { display:none; }
 .drive-controls { z-index:4; }

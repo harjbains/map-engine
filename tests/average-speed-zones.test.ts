@@ -122,3 +122,41 @@ test("corridor query asks for each zone's own area", () => {
   assert.equal((query.match(/way\(/g) ?? []).length, 2);
   assert.match(query, /out body geom/);
 });
+
+import { bundledZoneLines } from "../src/ported-map/lib/average-speed-zones.ts";
+import { KNOWN_WEST_MIDLANDS_AVG_SPEED_PAIRS } from "../src/ported-map/lib/safety.ts";
+
+const metres = (a: LonLat, b: LonLat) => Math.hypot((a[1] - b[1]) * M_LAT, (a[0] - b[0]) * lonScale(a[1]));
+
+test("every listed zone ships with a pre-built road line", () => {
+  const missing = KNOWN_WEST_MIDLANDS_AVG_SPEED_PAIRS.filter((zone) => !bundledZoneLines(zone)).map((zone) => zone.id);
+  assert.deepEqual(missing, []);
+});
+
+test("bundled lines start and end at the zone's cameras and follow the road sensibly", () => {
+  for (const zone of KNOWN_WEST_MIDLANDS_AVG_SPEED_PAIRS) {
+    const a: LonLat = [zone.a.longitude, zone.a.latitude];
+    const b: LonLat = [zone.b.longitude, zone.b.latitude];
+    const straight = metres(a, b);
+    for (const line of bundledZoneLines(zone)!) {
+      const ends = [line[0], line[line.length - 1]];
+      assert.ok(Math.min(...ends.map((p) => metres(p, a))) < 60, `${zone.id} starts away from camera A`);
+      assert.ok(Math.min(...ends.map((p) => metres(p, b))) < 60, `${zone.id} ends away from camera B`);
+      const length = polylineLengthMetres(line);
+      assert.ok(length >= straight * 0.9 && length <= straight * 1.8 + 150, `${zone.id} length ${length.toFixed(0)} vs ${straight.toFixed(0)} m`);
+    }
+  }
+});
+
+test("A449 Stafford Road covers Five Ways to Three Tuns, and A4123 Wolverhampton Road reaches Hagley Road", () => {
+  const stafford = KNOWN_WEST_MIDLANDS_AVG_SPEED_PAIRS.find((zone) => zone.id.includes("a449-stafford"))!;
+  for (const line of bundledZoneLines(stafford)!) assert.ok(polylineLengthMetres(line) > 2_600);
+  const wolverhamptonRoad = KNOWN_WEST_MIDLANDS_AVG_SPEED_PAIRS.find((zone) => zone.id.includes("4420-4421"))!;
+  const line = bundledZoneLines(wolverhamptonRoad)![0];
+  assert.ok(line.some((p) => metres(p, [-1.9856, 52.4668]) < 30), "reaches the Hagley Road West junction");
+});
+
+test("editing a zone's cameras drops the bundled line so it is rebuilt live", () => {
+  const zone = KNOWN_WEST_MIDLANDS_AVG_SPEED_PAIRS[0];
+  assert.equal(bundledZoneLines({ ...zone, a: { latitude: zone.a.latitude + 0.001, longitude: zone.a.longitude } }), null);
+});

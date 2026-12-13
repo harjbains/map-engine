@@ -9,6 +9,7 @@
  * Results are cached for a long time and drawn from their own map source.
  */
 import { fetchOverpass, KNOWN_WEST_MIDLANDS_AVG_SPEED_PAIRS, type SafetyFeatureCollection } from "./safety";
+import { BUNDLED_ZONE_GEOMETRY } from "../data/average-speed-zone-geometry";
 
 export type AverageSpeedPair = (typeof KNOWN_WEST_MIDLANDS_AVG_SPEED_PAIRS)[number];
 type LonLat = [number, number];
@@ -428,10 +429,22 @@ function waysInCorridor(ways: ZoneRoadWay[], pair: AverageSpeedPair) {
   return ways.filter((way) => way.coords.some(([lon, lat]) => lat >= box.minLat && lat <= box.maxLat && lon >= box.minLon && lon <= box.maxLon));
 }
 
+/**
+ * Pre-built road lines shipped with the app. Used only while the pair's camera points still match
+ * the ones the line was built from, so editing a zone automatically falls back to live building.
+ */
+export function bundledZoneLines(pair: AverageSpeedPair): LonLat[][] | null {
+  const bundled = BUNDLED_ZONE_GEOMETRY[pair.id];
+  if (!bundled?.lines.length) return null;
+  const same = (p: { latitude: number; longitude: number }, q: [number, number]) => metresBetween(toLonLat(p), q) < 3;
+  return same(pair.a, bundled.a) && same(pair.b, bundled.b) ? bundled.lines : null;
+}
+
 export type AverageSpeedZoneStatus = { resolved: Set<string>; pending: Set<string>; failed: Set<string> };
 
 /**
- * Emits cached zones immediately, then fetches and routes any zones that are missing or stale.
+ * Emits bundled and cached zones immediately, then fetches and routes any zones that have no
+ * bundled line and are missing or stale in the cache.
  * `onUpdate` receives the full collection each time it grows.
  */
 export async function loadAverageSpeedZones(
@@ -446,6 +459,11 @@ export async function loadAverageSpeedZones(
   const toFetch: AverageSpeedPair[] = [];
 
   for (const pair of pairs) {
+    const bundled = bundledZoneLines(pair);
+    if (bundled) {
+      resolved.set(pair.id, bundled);
+      continue;
+    }
     const signature = pairSignature(pair);
     const entry = cache.zones[signature];
     if (entry && entry.lines.length && now - entry.savedAt < CACHE_MAX_AGE_MS) {
