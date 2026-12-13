@@ -6,7 +6,7 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
       <header>
         <div>
           <small>MAP-ENGINE</small>
-          <h1>v3.5.2 Updates</h1>
+          <h1>v3.5.3 Updates</h1>
           <p>Live Uber offers from UberIntel, offer map &amp; earlier updates</p>
         </div>
         <button type="button" aria-label="Close changelog" onClick={onClose}>×</button>
