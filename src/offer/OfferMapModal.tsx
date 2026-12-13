@@ -140,7 +140,8 @@ export function OfferMapModal({ offer, live = false, onClose, onNext }: { offer:
       controller.abort();
       for (const marker of markers) marker.remove();
     };
-  }, [offer]);
+    // Re-place only when a location changes, e.g. the destination arrives in a later frame.
+  }, [offer.id, offer.pickup.postcode, offer.pickup.lat, offer.pickup.lon, offer.destination.postcode, offer.destination.lat, offer.destination.lon]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
@@ -190,10 +191,14 @@ export function OfferMapModal({ offer, live = false, onClose, onNext }: { offer:
             </div>
           </article>
 
+          <div className="offer-trip offer-total" aria-label="Total">
+            <span>TOTAL</span>
+            <strong>{formatLeg(rates.totalMinutes, rates.totalMiles)}</strong>
+          </div>
+
           <dl className="offer-rates">
             <div><dt>Per mile</dt><dd>{rates.pencePerMile === null ? "–" : formatPounds(rates.pencePerMile)}</dd></div>
             <div><dt>Per hour</dt><dd>{rates.pencePerHour === null ? "–" : formatPounds(rates.pencePerHour)}</dd></div>
-            <div><dt>Total</dt><dd>{formatLeg(rates.totalMinutes, rates.totalMiles)}</dd></div>
           </dl>
         </div>
 

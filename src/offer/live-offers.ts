@@ -67,6 +67,11 @@ export function isFreshOffer(row: Pick<UberOfferRow, "captured_at" | "received_a
   return Number.isFinite(seen) && now - seen <= LIVE_OFFER_MAX_AGE_MS;
 }
 
+/** Refreshes the open offer when its row is filled in; never opens a dismissed or different offer. */
+export function applyOfferUpdate(current: OfferSnapshot | null, row: UberOfferRow): OfferSnapshot | null {
+  return current && current.id === row.id ? offerFromRow(row) : current;
+}
+
 /**
  * Listens for offers the UberIntel phone sends while the owner is signed in,
  * and returns the newest one. Row-level security means only the signed-in
@@ -83,6 +88,11 @@ export function useLiveOffers(client: SupabaseClient<any>, signedIn: boolean) {
         const row = payload.new as UberOfferRow;
         if (!isFreshOffer(row, Date.now())) return;
         setOffer(offerFromRow(row));
+      })
+      // The phone re-sends an offer as later frames read more of the card; refresh it if it is open.
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "uber_offers" }, (payload) => {
+        const row = payload.new as UberOfferRow;
+        setOffer((current) => applyOfferUpdate(current, row));
       })
       .subscribe();
     return () => { void client.removeChannel(channel); };

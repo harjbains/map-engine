@@ -1,7 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
-import { normalisePostcode, resolveOfferPostcode, straightLineMiles } from "../src/offer/offer-location.js";
+import { correctOcrPostcode, normalisePostcode, resolveOfferPostcode, straightLineMiles } from "../src/offer/offer-location.js";
 import { formatPounds, offerRates } from "../src/offer/offer-metrics.js";
 import { DUMMY_OFFERS } from "../src/offer/dummy-offers.js";
 
@@ -56,7 +56,7 @@ test("resolveOfferPostcode places a district-only postcode such as DY3", async (
   assert.deepEqual(point, { latitude: 52.53, longitude: -2.12, precision: "district" });
 });
 
-import { isFreshOffer, offerFromRow } from "../src/offer/live-offers.js";
+import { applyOfferUpdate, isFreshOffer, offerFromRow } from "../src/offer/live-offers.js";
 import { formatLeg } from "../src/offer/offer-metrics.js";
 
 const row = {
@@ -91,4 +91,31 @@ test("formatLeg and offerRates cope with missing values", () => {
   const rates = offerRates(offerFromRow(row));
   assert.equal(rates.pencePerMile, null);
   assert.equal(rates.totalMiles, null);
+});
+
+test("applyOfferUpdate refreshes only the open offer", () => {
+  const open = offerFromRow(row);
+  const filled = { ...row, trip_minutes: 12, destination_name: "Town Hall" };
+  assert.equal(applyOfferUpdate(open, filled)?.tripMinutes, 12);
+  assert.equal(applyOfferUpdate(open, { ...filled, id: "other" }), open);
+  assert.equal(applyOfferUpdate(null, filled), null);
+});
+
+test("correctOcrPostcode fixes misread district digits", () => {
+  assert.equal(correctOcrPostcode("WVi0 8QR"), "WV10 8QR");
+  assert.equal(correctOcrPostcode("DYIO 1DB"), "DY10 1DB");
+  assert.equal(correctOcrPostcode("WS1 lSL"), "WS1 1SL");
+  assert.equal(correctOcrPostcode("WV3 7JE"), null);
+  assert.equal(correctOcrPostcode("WV10 8QR"), null);
+  assert.equal(correctOcrPostcode("M1 1AA"), null);
+});
+
+test("resolveOfferPostcode retries once with the OCR-corrected postcode", async () => {
+  const urls: string[] = [];
+  const point = await resolveOfferPostcode("WVi0 8QR", undefined, async (url) => {
+    urls.push(url);
+    return url.endsWith("/postcodes/WV10%208QR") ? reply(200, { result: { latitude: 52.61, longitude: -2.1 } }) : reply(404, {});
+  });
+  assert.deepEqual(point, { latitude: 52.61, longitude: -2.1, precision: "postcode" });
+  assert.ok(urls.some((url) => url.endsWith("/postcodes/WV10%208QR")));
 });
