@@ -3,13 +3,19 @@
  * Field-for-field this mirrors what the Android OCR pipeline extracts, so real
  * offers can replace the dummy data without changing the modal.
  */
-export type OfferCardStyle = "blue" | "black";
+/** BLUE = "Exclusive" cards with a "Confirm" button; BLACK = "Trip Radar" cards with "I'm Interested". */
+export type OfferCardType = "BLUE" | "BLACK";
 
 export type OfferLocation = {
-  /** The address line(s) shown on the card, without the postcode. */
-  address: string;
-  /** Full UK postcode as printed on the card, e.g. "DY10 1DB". */
+  /** Place or street from the card's address line, e.g. "Kidderminster Town Hall". */
+  name: string;
+  /** Town or district, e.g. "Kidderminster". */
+  area?: string;
+  /** UK postcode as printed: usually full ("DY10 1DB"), sometimes district only ("DY3"). */
   postcode: string;
+  /** Optional known position; when absent the postcode is looked up. */
+  lat?: number;
+  lon?: number;
 };
 
 export type OfferSnapshot = {
@@ -17,10 +23,12 @@ export type OfferSnapshot = {
   /** ISO time the offer was first seen. */
   capturedAt: string;
   farePence: number;
-  /** e.g. "UberX", "UberX Exclusive", "Priority", "Comfort". */
+  /** The "est. holiday entitlement" line on the card, if shown. */
+  holidayPayPence?: number;
+  /** e.g. "UberX", "UberXL", "UberX Exclusive", "Priority". */
   rideType: string;
-  /** Blue cards use a "Confirm" button, black cards "I'm Interested". */
-  cardStyle: OfferCardStyle;
+  cardType: OfferCardType;
+  riderRating?: string;
   pickupMinutes: number;
   pickupMiles: number;
   tripMinutes: number;

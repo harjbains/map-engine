@@ -48,3 +48,10 @@ test("offerRates covers pickup leg and trip together", () => {
   assert.equal(rates.pencePerHour, 2414);
   assert.equal(formatPounds(1207), "£12.07");
 });
+
+test("resolveOfferPostcode places a district-only postcode such as DY3", async () => {
+  const point = await resolveOfferPostcode("DY3", undefined, async (url) => url.endsWith("/outcodes/DY3")
+    ? reply(200, { result: { latitude: 52.53, longitude: -2.12 } })
+    : reply(404, {}));
+  assert.deepEqual(point, { latitude: 52.53, longitude: -2.12, precision: "district" });
+});

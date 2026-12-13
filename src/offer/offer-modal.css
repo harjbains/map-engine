@@ -4,6 +4,8 @@
 .offer-modal header h1{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 0 14px}
 .offer-fare{color:#3df1bf;font-size:clamp(40px,5vw,60px);font-weight:900;line-height:1}
 .offer-type{padding:4px 12px;border:1px solid #1fbfff;border-radius:999px;color:#bfeaff;font-size:clamp(18px,2vw,24px);font-weight:800}
+.offer-extra{color:#9ed0e3;font-size:clamp(15px,1.6vw,18px);font-weight:700}
+.offer-area{color:#bfeaff;font-size:clamp(17px,1.8vw,20px);font-weight:600}
 .offer-close{min-width:56px;min-height:56px;border:1px solid #2a6a88;border-radius:12px;background:#0b2a3b;color:#e0f6ff;font-size:34px;line-height:1;cursor:pointer}
 .offer-body{display:grid;grid-template-columns:minmax(320px,2fr) 3fr;gap:18px;align-items:stretch}
 .offer-details{display:grid;align-content:start;gap:10px}

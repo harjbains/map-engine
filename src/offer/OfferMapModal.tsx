@@ -5,7 +5,7 @@ import { mapResourceUrl } from "../ported-map/lib/map-resource-url";
 import { calculateRoute } from "../ported-map/lib/routing";
 import { resolveOfferPostcode, straightLineMiles, type ResolvedPoint } from "./offer-location.js";
 import { formatPounds, offerRates } from "./offer-metrics.js";
-import type { OfferSnapshot } from "./types.js";
+import type { OfferLocation, OfferSnapshot } from "./types.js";
 import "../dashboard/uber-panels.css";
 import "./offer-modal.css";
 
@@ -37,6 +37,11 @@ function drawLine(map: maplibregl.Map, coordinates: [number, number][], dashed: 
   }
   (map.getSource(ROUTE_SOURCE) as maplibregl.GeoJSONSource).setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
   map.setPaintProperty("offer-route-line", "line-dasharray", dashed ? [1.5, 1.5] : [1, 0]);
+}
+
+async function placeLocation(location: OfferLocation, signal: AbortSignal): Promise<ResolvedPoint | null> {
+  if (typeof location.lat === "number" && typeof location.lon === "number") return { latitude: location.lat, longitude: location.lon, precision: "postcode" };
+  return resolveOfferPostcode(location.postcode, signal).catch(() => null);
 }
 
 function precisionNote(point: ResolvedPoint | null) {
@@ -85,8 +90,8 @@ export function OfferMapModal({ offer, onClose, onNext }: { offer: OfferSnapshot
 
     void (async () => {
       const [pickup, destination] = await Promise.all([
-        resolveOfferPostcode(offer.pickup.postcode, controller.signal).catch(() => null),
-        resolveOfferPostcode(offer.destination.postcode, controller.signal).catch(() => null),
+        placeLocation(offer.pickup, controller.signal),
+        placeLocation(offer.destination, controller.signal),
       ]);
       if (controller.signal.aborted) return;
       setPoints({ pickup, destination });
@@ -111,7 +116,7 @@ export function OfferMapModal({ offer, onClose, onNext }: { offer: OfferSnapshot
 
       const padding = { top: 90, bottom: 60, left: 60, right: 60 };
       try {
-        const route = await calculateRoute(pickup, { id: offer.id, name: offer.destination.address, context: offer.destination.postcode, ...destination }, controller.signal);
+        const route = await calculateRoute(pickup, { id: offer.id, name: offer.destination.name, context: offer.destination.postcode, ...destination }, controller.signal);
         if (controller.signal.aborted) return;
         drawLine(map, route.geometry.coordinates, false);
         for (const coordinate of route.geometry.coordinates) bounds.extend(coordinate);
@@ -143,8 +148,8 @@ export function OfferMapModal({ offer, onClose, onNext }: { offer: OfferSnapshot
     <section className="uber-panel offer-modal" aria-label="Offer details">
       <header>
         <div>
-          <small>INCOMING OFFER · {offer.cardStyle === "blue" ? "BLUE CARD" : "BLACK CARD"}</small>
-          <h1><span className="offer-fare">{formatPounds(offer.farePence)}</span> <span className="offer-type">{offer.rideType}</span></h1>
+          <small>INCOMING OFFER · {offer.cardType === "BLUE" ? "BLUE CARD" : "BLACK CARD"}{offer.riderRating ? ` · RIDER ★ ${offer.riderRating}` : ""}</small>
+          <h1><span className="offer-fare">{formatPounds(offer.farePence)}</span> <span className="offer-type">{offer.rideType}</span>{offer.holidayPayPence ? <span className="offer-extra">+{formatPounds(offer.holidayPayPence)} holiday pay</span> : null}</h1>
         </div>
         <button type="button" className="offer-close" aria-label="Close offer" onClick={onClose}>×</button>
       </header>
@@ -155,7 +160,8 @@ export function OfferMapModal({ offer, onClose, onNext }: { offer: OfferSnapshot
             <i className="offer-badge pickup">A</i>
             <div>
               <small>PICKUP · {offer.pickupMinutes} min · {offer.pickupMiles.toFixed(1)} mi</small>
-              <strong>{offer.pickup.address}</strong>
+              <strong>{offer.pickup.name}</strong>
+              {offer.pickup.area && <span className="offer-area">{offer.pickup.area}</span>}
               <span className="offer-postcode">{offer.pickup.postcode}</span>
               {pickupNote && <em>{pickupNote}</em>}
             </div>
@@ -170,7 +176,8 @@ export function OfferMapModal({ offer, onClose, onNext }: { offer: OfferSnapshot
             <i className="offer-badge destination">B</i>
             <div>
               <small>DESTINATION</small>
-              <strong>{offer.destination.address}</strong>
+              <strong>{offer.destination.name}</strong>
+              {offer.destination.area && <span className="offer-area">{offer.destination.area}</span>}
               <span className="offer-postcode">{offer.destination.postcode}</span>
               {destinationNote && <em>{destinationNote}</em>}
             </div>
