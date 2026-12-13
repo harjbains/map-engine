@@ -43,7 +43,7 @@ test("straightLineMiles measures pickup to destination", () => {
 test("offerRates covers pickup leg and trip together", () => {
   const rates = offerRates(DUMMY_OFFERS[0]);
   assert.equal(rates.totalMinutes, 30);
-  assert.equal(rates.totalMiles.toFixed(1), "14.6");
+  assert.equal(rates.totalMiles?.toFixed(1), "14.6");
   assert.equal(rates.pencePerMile, 83);
   assert.equal(rates.pencePerHour, 2414);
   assert.equal(formatPounds(1207), "£12.07");
@@ -54,4 +54,41 @@ test("resolveOfferPostcode places a district-only postcode such as DY3", async (
     ? reply(200, { result: { latitude: 52.53, longitude: -2.12 } })
     : reply(404, {}));
   assert.deepEqual(point, { latitude: 52.53, longitude: -2.12, precision: "district" });
+});
+
+import { isFreshOffer, offerFromRow } from "../src/offer/live-offers.js";
+import { formatLeg } from "../src/offer/offer-metrics.js";
+
+const row = {
+  id: "row-1", client_offer_id: "c1", captured_at: "2026-12-13T19:00:00Z", received_at: "2026-12-13T19:00:01Z",
+  card_type: "BLACK", ride_type: "UberX", fare_pence: 456, holiday_pay_pence: null, rider_rating: null,
+  pickup_minutes: 4, pickup_miles: "1.2", trip_minutes: null, trip_miles: null,
+  pickup_name: "Compton Road", pickup_area: null, pickup_postcode: "WV3 7JE", pickup_lat: null, pickup_lon: null,
+  destination_name: null, destination_area: null, destination_postcode: "DY3", destination_lat: null, destination_lon: null,
+  is_dummy: false,
+};
+
+test("offerFromRow maps a database row, keeping OCR gaps as null", () => {
+  const offer = offerFromRow(row);
+  assert.equal(offer.cardType, "BLACK");
+  assert.equal(offer.pickupMiles, 1.2);
+  assert.equal(offer.tripMiles, null);
+  assert.equal(offer.destination.name, null);
+  assert.equal(offer.destination.postcode, "DY3");
+  assert.equal(offerFromRow({ ...row, card_type: "GREEN" }).cardType, null);
+});
+
+test("isFreshOffer ignores offers replayed long after capture", () => {
+  const captured = Date.parse(row.captured_at);
+  assert.equal(isFreshOffer(row, captured + 30_000), true);
+  assert.equal(isFreshOffer(row, captured + 10 * 60_000), false);
+});
+
+test("formatLeg and offerRates cope with missing values", () => {
+  assert.equal(formatLeg(10, 5.1), "10 min · 5.1 mi");
+  assert.equal(formatLeg(null, 5.1), "5.1 mi");
+  assert.equal(formatLeg(null, null), "–");
+  const rates = offerRates(offerFromRow(row));
+  assert.equal(rates.pencePerMile, null);
+  assert.equal(rates.totalMiles, null);
 });

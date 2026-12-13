@@ -15,6 +15,11 @@ legacy Uber Engine tables or provide an Uber V2 bridge.
    against a database with pgTAP enabled. Each test script rolls back its
    fixture transaction.
 
+Later migrations apply in filename order. `20261213000100_v3_live_offers.sql`
+adds `uber_offers` (live offers from the UberIntel phone, kept 7 days) and
+`uber_offer_devices` (per-phone tokens, stored only as SHA-256 hashes). The phone
+calls `submit_uber_offer(token, offer)`; anonymous callers cannot read offers.
+
 ## Ownership and RLS
 
 The schema requires Supabase Auth. Persistent rows are owned by `auth.uid()`;

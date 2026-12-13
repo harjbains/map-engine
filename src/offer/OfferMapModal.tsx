@@ -4,7 +4,7 @@ import { styleJsonUrl } from "../ported-map/lib/mapbox-client";
 import { mapResourceUrl } from "../ported-map/lib/map-resource-url";
 import { calculateRoute } from "../ported-map/lib/routing";
 import { resolveOfferPostcode, straightLineMiles, type ResolvedPoint } from "./offer-location.js";
-import { formatPounds, offerRates } from "./offer-metrics.js";
+import { formatLeg, formatPounds, offerRates } from "./offer-metrics.js";
 import type { OfferLocation, OfferSnapshot } from "./types.js";
 import "../dashboard/uber-panels.css";
 import "./offer-modal.css";
@@ -41,6 +41,7 @@ function drawLine(map: maplibregl.Map, coordinates: [number, number][], dashed: 
 
 async function placeLocation(location: OfferLocation, signal: AbortSignal): Promise<ResolvedPoint | null> {
   if (typeof location.lat === "number" && typeof location.lon === "number") return { latitude: location.lat, longitude: location.lon, precision: "postcode" };
+  if (!location.postcode) return null;
   return resolveOfferPostcode(location.postcode, signal).catch(() => null);
 }
 
@@ -51,7 +52,13 @@ function precisionNote(point: ResolvedPoint | null) {
   return null;
 }
 
-export function OfferMapModal({ offer, onClose, onNext }: { offer: OfferSnapshot; onClose: () => void; onNext?: () => void }) {
+function cardLabel(offer: OfferSnapshot) {
+  if (offer.cardType === "BLUE") return "BLUE CARD";
+  if (offer.cardType === "BLACK") return "BLACK CARD";
+  return "CARD TYPE UNKNOWN";
+}
+
+export function OfferMapModal({ offer, live = false, onClose, onNext }: { offer: OfferSnapshot; live?: boolean; onClose: () => void; onNext?: () => void }) {
   const mapNode = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [status, setStatus] = useState<RouteStatus>({ kind: "locating" });
@@ -116,7 +123,7 @@ export function OfferMapModal({ offer, onClose, onNext }: { offer: OfferSnapshot
 
       const padding = { top: 90, bottom: 60, left: 60, right: 60 };
       try {
-        const route = await calculateRoute(pickup, { id: offer.id, name: offer.destination.name, context: offer.destination.postcode, ...destination }, controller.signal);
+        const route = await calculateRoute(pickup, { id: offer.id, name: offer.destination.name ?? "Destination", context: offer.destination.postcode ?? "", ...destination }, controller.signal);
         if (controller.signal.aborted) return;
         drawLine(map, route.geometry.coordinates, false);
         for (const coordinate of route.geometry.coordinates) bounds.extend(coordinate);
@@ -148,8 +155,8 @@ export function OfferMapModal({ offer, onClose, onNext }: { offer: OfferSnapshot
     <section className="uber-panel offer-modal" aria-label="Offer details">
       <header>
         <div>
-          <small>INCOMING OFFER · {offer.cardType === "BLUE" ? "BLUE CARD" : "BLACK CARD"}{offer.riderRating ? ` · RIDER ★ ${offer.riderRating}` : ""}</small>
-          <h1><span className="offer-fare">{formatPounds(offer.farePence)}</span> <span className="offer-type">{offer.rideType}</span>{offer.holidayPayPence ? <span className="offer-extra">+{formatPounds(offer.holidayPayPence)} holiday pay</span> : null}</h1>
+          <small>{live ? "LIVE OFFER" : "INCOMING OFFER"}{offer.isDummy ? " (TEST)" : ""} · {cardLabel(offer)}{offer.riderRating ? ` · RIDER ★ ${offer.riderRating}` : ""}{live ? ` · ${new Date(offer.capturedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : ""}</small>
+          <h1><span className="offer-fare">{formatPounds(offer.farePence)}</span> {offer.rideType && <span className="offer-type">{offer.rideType}</span>}{offer.holidayPayPence ? <span className="offer-extra">+{formatPounds(offer.holidayPayPence)} holiday pay</span> : null}</h1>
         </div>
         <button type="button" className="offer-close" aria-label="Close offer" onClick={onClose}>×</button>
       </header>
@@ -159,26 +166,26 @@ export function OfferMapModal({ offer, onClose, onNext }: { offer: OfferSnapshot
           <article className="offer-stop pickup">
             <i className="offer-badge pickup">A</i>
             <div>
-              <small>PICKUP · {offer.pickupMinutes} min · {offer.pickupMiles.toFixed(1)} mi</small>
-              <strong>{offer.pickup.name}</strong>
+              <small>PICKUP · {formatLeg(offer.pickupMinutes, offer.pickupMiles)}</small>
+              <strong>{offer.pickup.name ?? "Address not read"}</strong>
               {offer.pickup.area && <span className="offer-area">{offer.pickup.area}</span>}
-              <span className="offer-postcode">{offer.pickup.postcode}</span>
+              {offer.pickup.postcode && <span className="offer-postcode">{offer.pickup.postcode}</span>}
               {pickupNote && <em>{pickupNote}</em>}
             </div>
           </article>
 
           <div className="offer-trip" aria-label="Trip">
             <span>TRIP</span>
-            <strong>{offer.tripMinutes} min · {offer.tripMiles.toFixed(1)} mi</strong>
+            <strong>{formatLeg(offer.tripMinutes, offer.tripMiles)}</strong>
           </div>
 
           <article className="offer-stop destination">
             <i className="offer-badge destination">B</i>
             <div>
               <small>DESTINATION</small>
-              <strong>{offer.destination.name}</strong>
+              <strong>{offer.destination.name ?? "Address not read"}</strong>
               {offer.destination.area && <span className="offer-area">{offer.destination.area}</span>}
-              <span className="offer-postcode">{offer.destination.postcode}</span>
+              {offer.destination.postcode && <span className="offer-postcode">{offer.destination.postcode}</span>}
               {destinationNote && <em>{destinationNote}</em>}
             </div>
           </article>
@@ -186,7 +193,7 @@ export function OfferMapModal({ offer, onClose, onNext }: { offer: OfferSnapshot
           <dl className="offer-rates">
             <div><dt>Per mile</dt><dd>{rates.pencePerMile === null ? "–" : formatPounds(rates.pencePerMile)}</dd></div>
             <div><dt>Per hour</dt><dd>{rates.pencePerHour === null ? "–" : formatPounds(rates.pencePerHour)}</dd></div>
-            <div><dt>Total</dt><dd>{rates.totalMinutes} min · {rates.totalMiles.toFixed(1)} mi</dd></div>
+            <div><dt>Total</dt><dd>{formatLeg(rates.totalMinutes, rates.totalMiles)}</dd></div>
           </dl>
         </div>
 

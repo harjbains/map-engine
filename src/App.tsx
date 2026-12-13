@@ -5,6 +5,7 @@ import { UberAuthPanel } from "./supabase/AuthPanel.js";
 import { ChangelogModal } from "./dashboard/ChangelogModal.js";
 import { OfferMapModal } from "./offer/OfferMapModal.js";
 import { DUMMY_OFFERS } from "./offer/dummy-offers.js";
+import { useLiveOffers } from "./offer/live-offers.js";
 import { UberRepository } from "./uber/repository.js";
 import { UberWeekService } from "./uber/service.js";
 import { deriveEarningsTransition, type EarningsTransition } from "./uber/milestones.js";
@@ -121,6 +122,9 @@ export default function App() {
     (window as any).showOfferPreview = () => setOfferIndex(0);
   }, []);
 
+  // Live offers sent by the UberIntel phone pop up automatically while signed in.
+  const liveOffer = useLiveOffers(supabaseClient, session === true);
+
   return (
     <>
       <MapEngine
@@ -149,7 +153,14 @@ export default function App() {
           </section>
         </div>
       )}
-      {offerIndex !== null && DUMMY_OFFERS[offerIndex] && (
+      {liveOffer.offer && (
+        <div className="uber-modal-backdrop" role="presentation" onMouseDown={liveOffer.dismiss}>
+          <section className="uber-modal offer-modal-shell" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
+            <OfferMapModal key={liveOffer.offer.id} offer={liveOffer.offer} live onClose={liveOffer.dismiss} />
+          </section>
+        </div>
+      )}
+      {!liveOffer.offer && offerIndex !== null && DUMMY_OFFERS[offerIndex] && (
         <div className="uber-modal-backdrop" role="presentation" onMouseDown={closeOffer}>
           <section className="uber-modal offer-modal-shell" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
             <OfferMapModal
