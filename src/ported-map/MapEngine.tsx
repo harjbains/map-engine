@@ -141,6 +141,8 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   const [pickupNotice, setPickupNotice] = useState<string | null>(null);
   const [pickupClock, setPickupClock] = useState(0);
   const [shownOfferId, setShownOfferId] = useState<string | null>(null);
+  // Opened with the JOB button: stays until JOB (or ×) is pressed again, with no auto-hide timer.
+  const [offerPinned, setOfferPinned] = useState(false);
   const offerActiveRef = useRef(false);
   offerActiveRef.current = shownOfferId !== null;
 
@@ -1295,19 +1297,21 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     return feet < 1_000 ? `${Math.max(10, Math.round(feet / 10) * 10)} ft` : `${(metres / 1609.344).toFixed(1)} mi`;
   };
 
-  const showOffer = useCallback((id: string) => {
+  const showOffer = useCallback((id: string, pinned = false) => {
     if (autoRecenterTimerRef.current !== null) {
       window.clearTimeout(autoRecenterTimerRef.current);
       autoRecenterTimerRef.current = null;
     }
     offerActiveRef.current = true;
     changeFollow(false);
+    setOfferPinned(pinned);
     setShownOfferId(id);
   }, [changeFollow]);
 
   const hideOffer = useCallback(() => {
     offerActiveRef.current = false;
     setShownOfferId(null);
+    setOfferPinned(false);
     if (latestFixRef.current) recenterToLatestFix();
   }, [recenterToLatestFix]);
 
@@ -1327,7 +1331,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       {settings.postcodeWatermark && !(latestOffer && shownOfferId === latestOffer.id) && <PostcodeWatermark latitude={fix?.latitude ?? null} longitude={fix?.longitude ?? null} />}
       <div ref={vehicleElementRef} className="vehicle-map-marker" aria-label="Vehicle position" hidden={!fix} />
       {mapReady && mapRef.current && latestOffer && shownOfferId === latestOffer.id && (
-        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={settings.offerDisplaySeconds} onHide={hideOffer} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} />
+        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={offerPinned ? null : settings.offerDisplaySeconds} onHide={hideOffer} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} />
       )}
       <MapHeader
         darkMode={settings.darkMode}
@@ -1428,6 +1432,9 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       {<PostcodeLookup openGroup={openPostcodeGroup} onChangeGroup={setOpenPostcodeGroup} />}
 
       <div className="zoom-controls" aria-label="Map zoom and tilt controls">
+        {latestOffer && (
+          <button className="offer-last-job" aria-pressed={shownOfferId !== null} onClick={() => (shownOfferId ? hideOffer() : showOffer(latestOffer.id, true))} aria-label={shownOfferId ? "Hide the job" : "Show the last job"} title="Last job">JOB</button>
+        )}
         <button onClick={() => adjustZoom(1)} aria-label="Zoom in">+</button>
         <button onClick={() => adjustZoom(-1)} aria-label="Zoom out">-</button>
         <button
@@ -1439,9 +1446,6 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
         >
           {is3d ? "3D" : "2D"}
         </button>
-        {latestOffer && (
-          <button className="offer-last-job" aria-pressed={shownOfferId !== null} onClick={() => (shownOfferId ? hideOffer() : showOffer(latestOffer.id))} aria-label="Show the last job again" title="Last job">JOB</button>
-        )}
         <a className="drivermap-button" href="drivermap.html" aria-label="Open DriverMap postcode screensaver" title="DriverMap">M</a>
         <button className="area-button" aria-pressed={areaActive} onClick={() => { const m = mapRef.current; if (!m) return; manualZoomRef.current = toggleAreaView(m, latestFixRef.current ?? mapCentre(m), 10); }} aria-label="Show towns and cities within 10 miles"><svg className="icon-expand" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><svg className="icon-collapse" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
       </div>

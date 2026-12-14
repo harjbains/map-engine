@@ -70,9 +70,9 @@ function badges(offer: OfferSnapshot) {
 /**
  * Draws a live offer on the main map: route from pickup (A) to destination (B),
  * zoomed out with area names, plus small boxes for distance to A, trip and fare.
- * Hides itself after `displaySeconds`.
+ * Hides itself after `displaySeconds` (null: stays until hidden, used for the JOB button).
  */
-export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null }: { map: maplibregl.Map; offer: OfferSnapshot; displaySeconds: number; onHide: () => void; car?: CarPosition | null }) {
+export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null }: { map: maplibregl.Map; offer: OfferSnapshot; displaySeconds: number | null; onHide: () => void; car?: CarPosition | null }) {
   const [status, setStatus] = useState<Status>({ kind: "locating" });
   const [tripEstimate, setTripEstimate] = useState<Leg | null>(null);
   const [toAEstimate, setToAEstimate] = useState<Leg | null>(null);
@@ -84,6 +84,7 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null }: {
 
   // Auto-hide, restarted when a different offer is shown.
   useEffect(() => {
+    if (displaySeconds === null) return;
     const timer = window.setTimeout(() => onHideRef.current(), Math.max(1, displaySeconds) * 1000);
     return () => window.clearTimeout(timer);
   }, [offer.id, displaySeconds]);
@@ -141,6 +142,11 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null }: {
         if (!bounds.isEmpty()) map.easeTo({ center: bounds.getCenter(), zoom: 11, bearing: 0, pitch: 0, duration: 600 });
         return;
       }
+      // Zoom to A and B with a dashed line straight away; the road route replaces it when it arrives.
+      drawRoute(map, [[pickup.longitude, pickup.latitude], [destination.longitude, destination.latitude]], true);
+      const first = { west: bounds.getWest(), east: bounds.getEast(), south: bounds.getSouth(), north: bounds.getNorth() };
+      map.stop();
+      map.fitBounds(bounds, { padding: PADDING, maxZoom: 14, bearing: 0, pitch: 0, duration: 500 });
       try {
         const route = await calculateRoute(pickup, { id: offer.id, name: offer.destination.name ?? "Destination", context: destinationPostcode ?? "", ...destination }, controller.signal);
         if (controller.signal.aborted) return;
@@ -154,8 +160,13 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null }: {
         setStatus({ kind: "straight", miles: straightLineMiles(pickup, destination) });
         setTripEstimate({ minutes: null, miles: straightLineMiles(pickup, destination) });
       }
-      map.stop();
-      map.fitBounds(bounds, { padding: PADDING, maxZoom: 14, bearing: 0, pitch: 0, duration: 700 });
+      // Refit only if the road route runs outside the first view.
+      const slackLon = Math.max(0.01, (first.east - first.west) * 0.25);
+      const slackLat = Math.max(0.006, (first.north - first.south) * 0.25);
+      if (bounds.getWest() < first.west - slackLon || bounds.getEast() > first.east + slackLon
+        || bounds.getSouth() < first.south - slackLat || bounds.getNorth() > first.north + slackLat) {
+        map.fitBounds(bounds, { padding: PADDING, maxZoom: 14, bearing: 0, pitch: 0, duration: 400 });
+      }
     })();
 
     return () => {
@@ -188,7 +199,7 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null }: {
         {status.kind === "straight" && "Route unavailable · straight line"}
         {status.kind === "route" && approximateNote}
       </p>
-      <i className="offer-onmap-timer" style={{ animationDuration: `${Math.max(1, displaySeconds)}s` }} key={`${offer.id}-${displaySeconds}`} />
+      {displaySeconds !== null && <i className="offer-onmap-timer" style={{ animationDuration: `${Math.max(1, displaySeconds)}s` }} key={`${offer.id}-${displaySeconds}`} />}
     </section>
   );
 }
