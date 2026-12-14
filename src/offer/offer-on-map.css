@@ -29,7 +29,7 @@
 .drive-shell.clean-screen .location-card,
 .drive-shell.clean-screen .drive-controls,
 .drive-shell.clean-screen .zoom-controls > :not(.offer-last-job){display:none!important}
-.drive-shell.clean-screen .zoom-controls button.offer-last-job{width:min(260px,46vw)!important;height:64px!important;border-radius:32px!important;font-size:22px!important;letter-spacing:.12em;background:#04121bee!important;color:#e6f6ff!important;border:3px solid #35f1bd!important;box-shadow:0 6px 18px #0008}
-.drive-shell.clean-screen .zoom-controls button.offer-last-job[aria-pressed="true"]{background:#35f1bd!important;color:#04121b!important;outline:none}
+.drive-shell.clean-screen .zoom-controls button.offer-last-job{width:auto!important;min-width:110px;height:32px!important;padding:0 12px!important;border-radius:16px!important;font-size:12px!important;font-weight:700!important;letter-spacing:.04em;text-transform:none;background:#04121bb3!important;color:#d9f2ff!important;border:1.5px solid #35f1bd99!important;box-shadow:0 2px 8px #0006}
+.drive-shell.clean-screen .zoom-controls button.offer-last-job[aria-pressed="true"]{background:#0b3a2ecc!important;color:#bff7e6!important;border-color:#35f1bd!important;outline:none}
 .drive-shell.clean-screen .zoom-controls button.offer-last-job.empty{opacity:.55}
 .zoom-controls button.offer-last-job{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}

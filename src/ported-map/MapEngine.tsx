@@ -1493,9 +1493,9 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
               if (shownOfferId) hideOffer(); else showOffer(latestOffer.id, true);
             }}
             aria-label={shownOfferId ? "Hide the job" : latestOffer ? "Show the last job" : "No job yet"}
-            title="Last job (hold to show the other buttons)"
+            title="Last ride (hold to show the other buttons)"
           >
-            JOB
+            {settings.cleanScreen ? "Ride details" : "JOB"}
           </button>
         )}
         <button onClick={() => adjustZoom(1)} aria-label="Zoom in">+</button>
