@@ -3,8 +3,8 @@ import MapEngine from "./ported-map/MapEngine.js";
 import { createV3SupabaseClient } from "./supabase/client.js";
 import { UberAuthPanel } from "./supabase/AuthPanel.js";
 import { ChangelogModal } from "./dashboard/ChangelogModal.js";
-import { OfferMapModal } from "./offer/OfferMapModal.js";
 import { DUMMY_OFFERS } from "./offer/dummy-offers.js";
+import type { OfferSnapshot } from "./offer/types.js";
 import { useLiveOffers } from "./offer/live-offers.js";
 import { UberRepository } from "./uber/repository.js";
 import { UberWeekService } from "./uber/service.js";
@@ -114,16 +114,21 @@ export default function App() {
     (window as any).showChangelog = () => setShowChangelog(true);
   }, []);
 
-  // Offer modal preview with dummy data: open with ?offer=demo or window.showOfferPreview().
-  const [offerIndex, setOfferIndex] = useState<number | null>(() => new URLSearchParams(window.location.search).get("offer") === "demo" ? 0 : null);
-  const closeOffer = useCallback(() => setOfferIndex(null), []);
+  // Demo offer on the map: open with ?offer=demo; window.showOfferPreview() cycles through the dummy offers.
+  const [demoOffer, setDemoOffer] = useState<OfferSnapshot | null>(() => new URLSearchParams(window.location.search).get("offer") === "demo" ? DUMMY_OFFERS[0] : null);
 
   useEffect(() => {
-    (window as any).showOfferPreview = () => setOfferIndex(0);
+    let next = 0;
+    (window as any).showOfferPreview = () => {
+      const base = DUMMY_OFFERS[next % DUMMY_OFFERS.length];
+      next += 1;
+      setDemoOffer({ ...base, id: `${base.id}-${Date.now()}` });
+    };
   }, []);
 
-  // Live offers sent by the UberIntel phone pop up automatically while signed in.
+  // Live offers sent by the UberIntel phone are drawn on the map automatically while signed in.
   const liveOffer = useLiveOffers(supabaseClient, session === true);
+  const latestOffer = liveOffer.offer ?? demoOffer;
 
   return (
     <>
@@ -138,6 +143,7 @@ export default function App() {
         onSignOut={async () => { await supabaseClient.auth.signOut(); }}
         onStartShift={startShift} onEndShift={endShift} onUpdateShift={updateShift} onDeleteShift={deleteShift}
         transition={transition}
+        latestOffer={latestOffer}
       />
       {session === false && <UberAuthPanel client={supabaseClient} />}
       {!dashboard && error && session && (
@@ -150,24 +156,6 @@ export default function App() {
         <div className="uber-modal-backdrop" role="presentation" onMouseDown={() => setShowChangelog(false)}>
           <section className="uber-modal" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
             <ChangelogModal onClose={() => setShowChangelog(false)} />
-          </section>
-        </div>
-      )}
-      {liveOffer.offer && (
-        <div className="uber-modal-backdrop" role="presentation" onMouseDown={liveOffer.dismiss}>
-          <section className="uber-modal offer-modal-shell" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
-            <OfferMapModal key={liveOffer.offer.id} offer={liveOffer.offer} live onClose={liveOffer.dismiss} />
-          </section>
-        </div>
-      )}
-      {!liveOffer.offer && offerIndex !== null && DUMMY_OFFERS[offerIndex] && (
-        <div className="uber-modal-backdrop" role="presentation" onMouseDown={closeOffer}>
-          <section className="uber-modal offer-modal-shell" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
-            <OfferMapModal
-              offer={DUMMY_OFFERS[offerIndex]}
-              onClose={closeOffer}
-              onNext={() => setOfferIndex((index) => ((index ?? 0) + 1) % DUMMY_OFFERS.length)}
-            />
           </section>
         </div>
       )}

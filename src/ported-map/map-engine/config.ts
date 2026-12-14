@@ -108,6 +108,8 @@ export type Settings = {
   streetNameDensity: number;
   routeProfile: RouteProfile;
   pitch: number;
+  /** How long a live offer stays on the map before it hides itself. */
+  offerDisplaySeconds: number;
 };
 
 export type VehicleFix = Point & {
@@ -160,6 +162,7 @@ export const DEFAULT_SETTINGS: Settings = {
   streetNameDensity: 55,
   routeProfile: "fast",
   pitch: 55,
+  offerDisplaySeconds: 20,
 };
 
 export const STORAGE_KEYS = {
@@ -171,7 +174,7 @@ export const STORAGE_KEYS = {
   locationGranted: "map-engine-location-granted-v1",
 } as const;
 
-export const APP_VERSION = "v3.5.3";
+export const APP_VERSION = "v3.6.0";
 export const ROUTE_TIMEOUT_MS = 18_000;
 export const DEFAULT_START = { longitude: -2.152557, latitude: 52.556476, zoom: 15.3 } as const;
 
