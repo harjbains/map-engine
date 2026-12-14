@@ -4,15 +4,13 @@ import { calculateRoute } from "../ported-map/lib/routing";
 import { displayPostcode, placeOfferLocation, straightLineMiles, type ResolvedPoint } from "./offer-location.js";
 import { formatPounds, legText, type Leg } from "./offer-metrics.js";
 import type { OfferSnapshot } from "./types.js";
+import { setOfferPlaceNames } from "./offer-warmup.js";
 import "./offer-modal.css";
 import "./offer-on-map.css";
 
 const SOURCE = "live-offer-route";
 const CASING = "live-offer-route-casing";
 const LINE = "live-offer-route-line";
-/** While an offer is shown, village names appear from this zoom (normally 12) so areas can be read zoomed out. */
-const AREA_NAME_MINZOOM = 9;
-const AREA_NAME_LAYERS = ["place-village", "place-town"];
 const PADDING = { top: 250, bottom: 150, left: 110, right: 110 };
 
 function pin(letter: string, tone: "pickup" | "destination", postcode: string | null) {
@@ -46,54 +44,6 @@ function drawRoute(map: maplibregl.Map, coordinates: [number, number][], dashed:
 function removeRoute(map: maplibregl.Map) {
   for (const id of [LINE, CASING]) if (map.getLayer(id)) map.removeLayer(id);
   if (map.getSource(SOURCE)) map.removeSource(SOURCE);
-}
-
-const AREA_LAYER = "live-offer-area-names";
-/** Suburbs, neighbourhoods and hamlets: the base style has no layer for them. */
-const AREA_CLASSES = ["suburb", "quarter", "neighbourhood", "hamlet"];
-
-/** Shows town, village and area (suburb) names while zoomed out; returns a function that restores the map. */
-function revealAreaNames(map: maplibregl.Map) {
-  const saved: [string, number, number][] = [];
-  for (const id of AREA_NAME_LAYERS) {
-    const layer = map.getLayer(id);
-    if (!layer) continue;
-    saved.push([id, layer.minzoom, layer.maxzoom]);
-    map.setLayerZoomRange(id, Math.min(layer.minzoom, AREA_NAME_MINZOOM), layer.maxzoom);
-  }
-  // Villages fade below zoom 12; show them fully while a job is on the map.
-  const villageOpacity = map.getLayer("place-village") ? map.getPaintProperty("place-village", "text-opacity") : undefined;
-  if (map.getLayer("place-village")) map.setPaintProperty("place-village", "text-opacity", 1);
-  const village = map.getLayer("place-village") as maplibregl.SymbolLayerSpecification | undefined;
-  if (village && !map.getLayer(AREA_LAYER)) {
-    const paint = (name: "text-color" | "text-halo-color" | "text-halo-width") => map.getPaintProperty("place-village", name);
-    map.addLayer({
-      id: AREA_LAYER,
-      type: "symbol",
-      source: village.source,
-      "source-layer": village["source-layer"] ?? "place",
-      minzoom: AREA_NAME_MINZOOM,
-      filter: ["in", ["get", "class"], ["literal", AREA_CLASSES]],
-      layout: {
-        "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]],
-        "text-font": ["Noto Sans Regular"],
-        "text-size": ["interpolate", ["linear"], ["zoom"], 9, 9.5, 12, 10.5, 15, 12],
-        "text-letter-spacing": 0.03,
-        "text-padding": 4,
-      },
-      paint: {
-        "text-color": (paint("text-color") as string | undefined) ?? "#3d4a50",
-        "text-halo-color": (paint("text-halo-color") as string | undefined) ?? "#efede5",
-        "text-halo-width": (paint("text-halo-width") as number | undefined) ?? 1.4,
-        "text-opacity": 0.85,
-      },
-    }, "place-village");
-  }
-  return () => {
-    for (const [id, min, max] of saved) if (map.getLayer(id)) map.setLayerZoomRange(id, min, max);
-    if (map.getLayer("place-village")) map.setPaintProperty("place-village", "text-opacity", villageOpacity);
-    if (map.getLayer(AREA_LAYER)) map.removeLayer(AREA_LAYER);
-  };
 }
 
 type Status = { kind: "locating" } | { kind: "route"; miles: number } | { kind: "straight"; miles: number } | { kind: "unplaced" };
@@ -136,9 +86,10 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
   }, []);
 
   useEffect(() => {
-    const restoreNames = revealAreaNames(map);
+    // Village and suburb names while the job is shown (a paint change, so it is instant).
+    setOfferPlaceNames(map, true);
     return () => {
-      restoreNames();
+      setOfferPlaceNames(map, false);
       removeRoute(map);
     };
   }, [map]);
