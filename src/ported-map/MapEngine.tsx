@@ -1343,12 +1343,37 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     if (latestOfferId && mapReady && latestOfferIsNewRef.current) showOffer(latestOfferId);
   }, [latestOfferId, latestOfferIsNew, mapReady, showOffer]);
 
+  // Clean screen: hold JOB to bring the other buttons back for 20 seconds.
+  const [controlsRevealed, setControlsRevealed] = useState(false);
+  const jobHoldTimerRef = useRef<number | null>(null);
+  const jobHeldRef = useRef(false);
+  const revealTimerRef = useRef<number | null>(null);
+  const startJobHold = useCallback(() => {
+    jobHeldRef.current = false;
+    if (jobHoldTimerRef.current !== null) window.clearTimeout(jobHoldTimerRef.current);
+    jobHoldTimerRef.current = window.setTimeout(() => {
+      jobHoldTimerRef.current = null;
+      jobHeldRef.current = true;
+      setControlsRevealed(true);
+      if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = window.setTimeout(() => setControlsRevealed(false), 20_000);
+    }, 700);
+  }, []);
+  const cancelJobHold = useCallback(() => {
+    if (jobHoldTimerRef.current !== null) { window.clearTimeout(jobHoldTimerRef.current); jobHoldTimerRef.current = null; }
+  }, []);
+  useEffect(() => () => {
+    if (jobHoldTimerRef.current !== null) window.clearTimeout(jobHoldTimerRef.current);
+    if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
+  }, []);
+  const cleanScreen = settings.cleanScreen && !controlsRevealed && !settingsOpen;
+
   const shellInterfaceClass = settings.mapInterface === "classic"
     ? (settings.darkMode ? "iface-classic classic-dark dark" : "iface-classic classic")
     : `iface-${settings.mapInterface}${settings.darkMode ? " dark" : ""}`;
 
   return (
-    <main className={`drive-shell ${shellInterfaceClass}${dashboard ? " uber-active" : ""}`}>
+    <main className={`drive-shell ${shellInterfaceClass}${dashboard ? " uber-active" : ""}${cleanScreen ? " clean-screen" : ""}`}>
       <div ref={mapNode} className="map-surface" aria-label="Live Map Engine road map" />
       {settings.postcodeWatermark && <PostcodeWatermark latitude={fix?.latitude ?? null} longitude={fix?.longitude ?? null} hidden={Boolean(latestOffer && shownOfferId === latestOffer.id)} />}
       <div ref={vehicleElementRef} className="vehicle-map-marker" aria-label="Vehicle position" hidden={!fix} />
@@ -1454,8 +1479,24 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       {<PostcodeLookup openGroup={openPostcodeGroup} onChangeGroup={setOpenPostcodeGroup} />}
 
       <div className="zoom-controls" aria-label="Map zoom and tilt controls">
-        {latestOffer && (
-          <button className="offer-last-job" aria-pressed={shownOfferId !== null} onClick={() => (shownOfferId ? hideOffer() : showOffer(latestOffer.id, true))} aria-label={shownOfferId ? "Hide the job" : "Show the last job"} title="Last job">JOB</button>
+        {(latestOffer || settings.cleanScreen) && (
+          <button
+            className={`offer-last-job${latestOffer ? "" : " empty"}`}
+            aria-pressed={shownOfferId !== null}
+            onPointerDown={startJobHold}
+            onPointerUp={cancelJobHold}
+            onPointerLeave={cancelJobHold}
+            onContextMenu={(event) => event.preventDefault()}
+            onClick={() => {
+              if (jobHeldRef.current) { jobHeldRef.current = false; return; }
+              if (!latestOffer) return;
+              if (shownOfferId) hideOffer(); else showOffer(latestOffer.id, true);
+            }}
+            aria-label={shownOfferId ? "Hide the job" : latestOffer ? "Show the last job" : "No job yet"}
+            title="Last job (hold to show the other buttons)"
+          >
+            JOB
+          </button>
         )}
         <button onClick={() => adjustZoom(1)} aria-label="Zoom in">+</button>
         <button onClick={() => adjustZoom(-1)} aria-label="Zoom out">-</button>

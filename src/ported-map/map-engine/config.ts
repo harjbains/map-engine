@@ -111,6 +111,8 @@ export type Settings = {
   /** How long a live offer stays on the map before it hides itself. */
   offerDisplaySeconds: number;
   offerPinPostcodes: boolean;
+  /** Driving screen shows only the map and a wide JOB button; hold JOB to show the other controls. */
+  cleanScreen: boolean;
 };
 
 export type VehicleFix = Point & {
@@ -165,6 +167,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pitch: 55,
   offerDisplaySeconds: 20,
   offerPinPostcodes: true,
+  cleanScreen: true,
 };
 
 export const STORAGE_KEYS = {
@@ -176,7 +179,7 @@ export const STORAGE_KEYS = {
   locationGranted: "map-engine-location-granted-v1",
 } as const;
 
-export const APP_VERSION = "v3.6.3";
+export const APP_VERSION = "v3.7.0";
 export const ROUTE_TIMEOUT_MS = 18_000;
 export const DEFAULT_START = { longitude: -2.152557, latitude: 52.556476, zoom: 15.3 } as const;
 
