@@ -176,3 +176,12 @@ test("legText keeps the phone's reading and fills gaps from the route estimate",
   assert.equal(legText({ minutes: 5, miles: null }, { minutes: 9, miles: 4.26 }), "≈ 5 min · 4.3 mi");
   assert.equal(legText({ minutes: null, miles: null }, null), "–");
 });
+
+import { offerTileUrls } from "../src/offer/offer-warmup.js";
+
+test("offerTileUrls covers zoom 10-12 around the car", () => {
+  const urls = offerTileUrls("https://t.example/planet/{z}/{x}/{y}.pbf", -2.1288, 52.5862);
+  assert.equal(urls.length, 27);
+  assert.ok(urls.includes("https://t.example/planet/10/505/335.pbf"), "Wolverhampton's zoom-10 tile");
+  assert.equal(new Set(urls).size, 27);
+});

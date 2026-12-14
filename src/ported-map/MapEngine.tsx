@@ -32,6 +32,7 @@ import { clearLandmarkChips, setLandmarkChips } from "./map-engine/landmark-laye
 import type { RouteOptionEntry } from "./lib/route-graph";
 import type { RouteProfile } from "./lib/route-engine-core";
 import { styleJsonUrl } from "./lib/mapbox-client";
+import { ensureOfferPlaceLayer, prefetchOfferTiles, warmOfferServices } from "../offer/offer-warmup";
 import { OfferOnMap } from "../offer/OfferOnMap.js";
 import type { OfferSnapshot } from "../offer/types.js";
 import { mapResourceUrl } from "./lib/map-resource-url";
@@ -525,6 +526,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       ensureSafetyLayers(map);
       applySafetyLayerVisibility(map, settingsRef.current);
       ensureSmartRoadNameLayer(map);
+      ensureOfferPlaceLayer(map);
       map.setPitch(is3dRef.current ? settingsRef.current.pitch : 0);
       const initialCentre = map.getCenter();
       const cachedSafety = readCachedSafetyFeatures({ latitude: initialCentre.lat, longitude: initialCentre.lng });
@@ -542,7 +544,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     const onSourceData = (event: maplibregl.MapSourceDataEvent) => {
       if (event.sourceId === "openmaptiles" && event.isSourceLoaded) refreshStreetLabels(false);
     };
-    map.on("style.load", () => { styleEpochRef.current += 1; ensureSmartRoadNameLayer(map); reapplyMapTheme(); refreshStreetLabels(true); });
+    map.on("style.load", () => { styleEpochRef.current += 1; ensureSmartRoadNameLayer(map); ensureOfferPlaceLayer(map); reapplyMapTheme(); refreshStreetLabels(true); });
     map.on("idle", onMapIdle);
     map.on("sourcedata", onSourceData);
     map.on("pitchend", (event) => {
@@ -1318,6 +1320,23 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
 
   // A new offer (new id) takes over the map; fill-in updates to the same offer just refresh it.
   const latestOfferId = latestOffer?.id ?? null;
+  // Warm-up so the first job isn't slower than the rest: open the postcode and routing connections now
+  // and every 4 minutes while the page is open, and save the zoomed-out map tiles around the car once.
+  const offerTilesPrefetchedRef = useRef(false);
+  useEffect(() => {
+    if (!mapReady) return;
+    const warm = () => { if (document.visibilityState === "visible") warmOfferServices(); };
+    warm();
+    const timer = window.setInterval(warm, 4 * 60_000);
+    return () => window.clearInterval(timer);
+  }, [mapReady]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map || !fix || offerTilesPrefetchedRef.current) return;
+    offerTilesPrefetchedRef.current = true;
+    const { longitude, latitude } = fix;
+    window.setTimeout(() => { void prefetchOfferTiles(map, longitude, latitude); }, 8000);
+  }, [mapReady, fix]);
   const latestOfferIsNewRef = useRef(latestOfferIsNew);
   latestOfferIsNewRef.current = latestOfferIsNew;
   useEffect(() => {
