@@ -193,8 +193,8 @@ export function SettingsPanel({ settings, offlinePack, packRadius, packProgress,
               />
             </label>
             <Toggle label="Postcodes beside A and B" checked={settings.offerPinPostcodes} onChange={(value) => onBatchSettings({ offerPinPostcodes: value })} />
-            <Toggle label="Clean screen (JOB button only)" checked={settings.cleanScreen} onChange={(value) => onBatchSettings({ cleanScreen: value })} />
-            <p className="settings-note">With a clean screen, hold the JOB button for a second to show the other buttons for 20 seconds.</p>
+            <Toggle label="Clean screen (Ride details button only)" checked={settings.cleanScreen} onChange={(value) => onBatchSettings({ cleanScreen: value })} />
+            <p className="settings-note">While a ride is on the map, every other button hides. Press Ride details again to go back to the normal map.</p>
             <p className="settings-note">Offers from UberIntel zoom the map out to show pickup (A), destination (B) and the route, then the map returns to following you. The Last job button shows the latest offer again.</p>
           </section>
 
