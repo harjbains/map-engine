@@ -27,8 +27,9 @@
 .drive-shell.clean-screen .compass-strip,
 .drive-shell.clean-screen .postcode-dock,
 .drive-shell.clean-screen .location-card,
-.drive-shell.clean-screen .drive-controls,
-.drive-shell.clean-screen .zoom-controls > :not(.offer-last-job){display:none!important}
-.zoom-controls button.offer-last-job.ride-details,.drive-shell .zoom-controls button.offer-last-job.ride-details{align-self:center;width:auto!important;min-width:110px;height:32px!important;padding:0 12px!important;border-radius:16px!important;font-size:12px!important;font-weight:700!important;letter-spacing:.04em;text-transform:none;background:#04121bb3!important;color:#d9f2ff!important;border:1.5px solid #35f1bd99!important;box-shadow:0 2px 8px #0006}
+.drive-shell.clean-screen .drive-controls{display:none!important}
+/* Keep the hidden zoom-row buttons' space so Ride details never moves between views. */
+.drive-shell.clean-screen .zoom-controls > :not(.offer-last-job){visibility:hidden!important;pointer-events:none!important}
+.zoom-controls button.offer-last-job.ride-details,.drive-shell .zoom-controls button.offer-last-job.ride-details{align-self:center;width:auto!important;min-width:132px;height:40px!important;padding:0 16px!important;border-radius:20px!important;font-size:14px!important;font-weight:700!important;letter-spacing:.04em;text-transform:none;background:#04121bb3!important;color:#d9f2ff!important;border:1.5px solid #35f1bd99!important;box-shadow:0 2px 8px #0006}
 .drive-shell .zoom-controls button.offer-last-job.ride-details[aria-pressed="true"]{background:#0b3a2ecc!important;color:#bff7e6!important;border-color:#35f1bd!important;outline:none}
 .zoom-controls button.offer-last-job{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
