@@ -6,12 +6,16 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
       <header>
         <div>
           <small>MAP-ENGINE</small>
-          <h1>v3.5.3 Updates</h1>
-          <p>Live Uber offers from UberIntel, offer map &amp; earlier updates</p>
+          <h1>v3.6.0 Updates</h1>
+          <p>Offers drawn on the main map, reservation &amp; multi-stop warnings</p>
         </div>
         <button type="button" aria-label="Close changelog" onClick={onClose}>×</button>
       </header>
       <div style={{ padding: "10px 0", display: "grid", gap: "10px", color: "#d9f5ff", lineHeight: 1.4 }}>
+        <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
+          <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Offers On The Main Map</h3>
+          <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>Live offers now draw A, B and the route straight onto the main map, zoomed out with town and village names, instead of a pop-up window. Small boxes show distance to A, trip miles and a discreet fare. Reservations and multi-stop rides flash a red warning. The offer hides itself after the time set in Settings (Live offers, default 20 s), and the JOB button brings the last offer back.</p>
+        </article>
         <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Live Uber Offers</h3>
           <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>Offers read by the UberIntel phone app pop up here within seconds while you are signed in, showing fare, pickup, destination and a route map. Details the phone reads a moment later (times, destination) fill in on the open offer.</p>

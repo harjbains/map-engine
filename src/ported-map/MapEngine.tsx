@@ -32,6 +32,8 @@ import { clearLandmarkChips, setLandmarkChips } from "./map-engine/landmark-laye
 import type { RouteOptionEntry } from "./lib/route-graph";
 import type { RouteProfile } from "./lib/route-engine-core";
 import { styleJsonUrl } from "./lib/mapbox-client";
+import { OfferOnMap } from "../offer/OfferOnMap.js";
+import type { OfferSnapshot } from "../offer/types.js";
 import { mapResourceUrl } from "./lib/map-resource-url";
 
 const ROUTE_PROFILE_LABELS: Record<RouteProfile, string> = { fast: "Fast", short: "Short", "avoid-lanes": "Avoid lanes" };
@@ -40,8 +42,10 @@ const MAX_ACCEPTED_ACCURACY_METRES = 160;
 const AUTO_RECENTER_IDLE_MS = 8_000;
 const GPS_STALE_WATCHDOG_MS = 10_000;
 
-export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onSaveMileage, onSavePlan, onLoadHistory, onChangeDate, onSignOut, onStartShift, onEndShift, onUpdateShift, onDeleteShift, transition }: {
+export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onSaveMileage, onSavePlan, onLoadHistory, onChangeDate, onSignOut, onStartShift, onEndShift, onUpdateShift, onDeleteShift, transition, latestOffer = null }: {
   dashboard: UberDashboard | null; preview: boolean;
+  /** Newest live offer from UberIntel (or the ?offer=demo dummy). Shown on the map when it arrives. */
+  latestOffer?: OfferSnapshot | null;
   onSaveTodayEarnings: (previewPence: number) => Promise<UberDashboard>;
   onSaveMileage: (milesTenths: number) => Promise<UberDashboard>;
   onSavePlan: (amTargets: number[], pmTargets: number[]) => Promise<UberDashboard>;
@@ -136,6 +140,9 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   const [openPostcodeGroup, setOpenPostcodeGroup] = useState<PostcodeGroupId | null>(null);
   const [pickupNotice, setPickupNotice] = useState<string | null>(null);
   const [pickupClock, setPickupClock] = useState(0);
+  const [shownOfferId, setShownOfferId] = useState<string | null>(null);
+  const offerActiveRef = useRef(false);
+  offerActiveRef.current = shownOfferId !== null;
 
   openPostcodeGroupRef.current = openPostcodeGroup;
   activeRouteRef.current = activeRoute;
@@ -193,7 +200,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     autoRecenterTimerRef.current = window.setTimeout(() => {
       autoRecenterTimerRef.current = null;
       if (!settingsRef.current.autoRefreshLocation) return;
-      if (getAreaViewActive() || openPostcodeGroupRef.current !== null) return;
+      if (getAreaViewActive() || openPostcodeGroupRef.current !== null || offerActiveRef.current) return;
       if (!followRef.current && latestFixRef.current) {
         recenterToLatestFix();
       }
@@ -865,7 +872,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
         lastPositionTimestampRef.current = 0;
         void startLocation(true);
       }
-      if (!followRef.current && autoRecenterTimerRef.current === null && latestFixRef.current && !getAreaViewActive() && openPostcodeGroupRef.current === null) {
+      if (!followRef.current && autoRecenterTimerRef.current === null && latestFixRef.current && !getAreaViewActive() && openPostcodeGroupRef.current === null && !offerActiveRef.current) {
         scheduleAutoRecenter();
       }
     };
@@ -1288,6 +1295,28 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     return feet < 1_000 ? `${Math.max(10, Math.round(feet / 10) * 10)} ft` : `${(metres / 1609.344).toFixed(1)} mi`;
   };
 
+  const showOffer = useCallback((id: string) => {
+    if (autoRecenterTimerRef.current !== null) {
+      window.clearTimeout(autoRecenterTimerRef.current);
+      autoRecenterTimerRef.current = null;
+    }
+    offerActiveRef.current = true;
+    changeFollow(false);
+    setShownOfferId(id);
+  }, [changeFollow]);
+
+  const hideOffer = useCallback(() => {
+    offerActiveRef.current = false;
+    setShownOfferId(null);
+    if (latestFixRef.current) recenterToLatestFix();
+  }, [recenterToLatestFix]);
+
+  // A new offer (new id) takes over the map; fill-in updates to the same offer just refresh it.
+  const latestOfferId = latestOffer?.id ?? null;
+  useEffect(() => {
+    if (latestOfferId && mapReady) showOffer(latestOfferId);
+  }, [latestOfferId, mapReady, showOffer]);
+
   const shellInterfaceClass = settings.mapInterface === "classic"
     ? (settings.darkMode ? "iface-classic classic-dark dark" : "iface-classic classic")
     : `iface-${settings.mapInterface}${settings.darkMode ? " dark" : ""}`;
@@ -1297,6 +1326,9 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       <div ref={mapNode} className="map-surface" aria-label="Live Map Engine road map" />
       {settings.postcodeWatermark && <PostcodeWatermark latitude={fix?.latitude ?? null} longitude={fix?.longitude ?? null} />}
       <div ref={vehicleElementRef} className="vehicle-map-marker" aria-label="Vehicle position" hidden={!fix} />
+      {mapReady && mapRef.current && latestOffer && shownOfferId === latestOffer.id && (
+        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={settings.offerDisplaySeconds} onHide={hideOffer} />
+      )}
       <MapHeader
         darkMode={settings.darkMode}
         settingsOpen={settingsOpen}
@@ -1407,6 +1439,9 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
         >
           {is3d ? "3D" : "2D"}
         </button>
+        {latestOffer && (
+          <button className="offer-last-job" aria-pressed={shownOfferId !== null} onClick={() => (shownOfferId ? hideOffer() : showOffer(latestOffer.id))} aria-label="Show the last job again" title="Last job">JOB</button>
+        )}
         <a className="drivermap-button" href="drivermap.html" aria-label="Open DriverMap postcode screensaver" title="DriverMap">M</a>
         <button className="area-button" aria-pressed={areaActive} onClick={() => { const m = mapRef.current; if (!m) return; manualZoomRef.current = toggleAreaView(m, latestFixRef.current ?? mapCentre(m), 10); }} aria-label="Show towns and cities within 10 miles"><svg className="icon-expand" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><svg className="icon-collapse" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
       </div>

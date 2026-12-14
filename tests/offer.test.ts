@@ -156,3 +156,14 @@ test("resolveOfferPostcode tries the corrected full postcode before the district
     : reply(404, {}));
   assert.deepEqual(point, { latitude: 52.6, longitude: -2.2, precision: "postcode" });
 });
+
+test("offerFromRow maps reservation and multi-stop flags", () => {
+  const plain = offerFromRow(row);
+  assert.equal(plain.isReservation, false);
+  assert.equal(plain.isMultiStop, false);
+  assert.equal(plain.stopCount, null);
+  const flagged = offerFromRow({ ...row, is_reservation: true, is_multi_stop: false, stop_count: 2 });
+  assert.equal(flagged.isReservation, true);
+  assert.equal(flagged.isMultiStop, true, "a stop count implies a multi-stop ride");
+  assert.equal(flagged.stopCount, 2);
+});

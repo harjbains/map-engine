@@ -18,6 +18,9 @@ export const DUMMY_OFFERS: OfferSnapshot[] = [
     tripMiles: 9.5,
     pickup: { name: "The Kingfisher", area: "Kidderminster", postcode: "DY6 0EN" },
     destination: { name: "Kidderminster Town Hall", area: "Kidderminster", postcode: "DY10 1DB" },
+    isReservation: true,
+    isMultiStop: true,
+    stopCount: 1,
   },
   {
     id: "dummy-wolverhampton",

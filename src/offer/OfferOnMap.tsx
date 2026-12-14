@@ -1,0 +1,176 @@
+import { useEffect, useRef, useState } from "react";
+import maplibregl from "maplibre-gl";
+import { calculateRoute } from "../ported-map/lib/routing";
+import { displayPostcode, placeOfferLocation, straightLineMiles, type ResolvedPoint } from "./offer-location.js";
+import { formatLeg, formatPounds } from "./offer-metrics.js";
+import type { OfferSnapshot } from "./types.js";
+import "./offer-modal.css";
+import "./offer-on-map.css";
+
+const SOURCE = "live-offer-route";
+const CASING = "live-offer-route-casing";
+const LINE = "live-offer-route-line";
+/** While an offer is shown, village names appear from this zoom (normally 12) so areas can be read zoomed out. */
+const AREA_NAME_MINZOOM = 9;
+const AREA_NAME_LAYERS = ["place-village", "place-town"];
+const PADDING = { top: 250, bottom: 150, left: 110, right: 110 };
+
+function pin(letter: string, tone: "pickup" | "destination") {
+  const element = document.createElement("div");
+  element.className = `offer-pin ${tone}`;
+  element.textContent = letter;
+  return element;
+}
+
+function firstPlaceLayer(map: maplibregl.Map) {
+  return map.getStyle()?.layers?.find((layer) => layer.id.startsWith("place-"))?.id;
+}
+
+function drawRoute(map: maplibregl.Map, coordinates: [number, number][], dashed: boolean) {
+  if (!map.getSource(SOURCE)) {
+    map.addSource(SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    const before = firstPlaceLayer(map);
+    map.addLayer({ id: CASING, type: "line", source: SOURCE, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#03131d", "line-width": 11, "line-opacity": 0.8 } }, before);
+    map.addLayer({ id: LINE, type: "line", source: SOURCE, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#1fbfff", "line-width": 6 } }, before);
+  }
+  (map.getSource(SOURCE) as maplibregl.GeoJSONSource).setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
+  map.setPaintProperty(LINE, "line-dasharray", dashed ? [1.5, 1.5] : [1, 0]);
+}
+
+function removeRoute(map: maplibregl.Map) {
+  for (const id of [LINE, CASING]) if (map.getLayer(id)) map.removeLayer(id);
+  if (map.getSource(SOURCE)) map.removeSource(SOURCE);
+}
+
+/** Shows more place names while zoomed out; returns a function that restores them. */
+function revealAreaNames(map: maplibregl.Map) {
+  const saved: [string, number, number][] = [];
+  for (const id of AREA_NAME_LAYERS) {
+    const layer = map.getLayer(id);
+    if (!layer) continue;
+    saved.push([id, layer.minzoom, layer.maxzoom]);
+    map.setLayerZoomRange(id, Math.min(layer.minzoom, AREA_NAME_MINZOOM), layer.maxzoom);
+  }
+  return () => {
+    for (const [id, min, max] of saved) if (map.getLayer(id)) map.setLayerZoomRange(id, min, max);
+  };
+}
+
+type Status = { kind: "locating" } | { kind: "route"; miles: number } | { kind: "straight"; miles: number } | { kind: "unplaced" };
+
+function badges(offer: OfferSnapshot) {
+  const list: string[] = [];
+  if (offer.isReservation) list.push("RESERVATION");
+  if (offer.isMultiStop) list.push(offer.stopCount && offer.stopCount > 0 ? `${offer.stopCount} STOP${offer.stopCount === 1 ? "" : "S"}` : "MULTI-STOP");
+  return list;
+}
+
+/**
+ * Draws a live offer on the main map: route from pickup (A) to destination (B),
+ * zoomed out with area names, plus small boxes for distance to A, trip and fare.
+ * Hides itself after `displaySeconds`.
+ */
+export function OfferOnMap({ map, offer, displaySeconds, onHide }: { map: maplibregl.Map; offer: OfferSnapshot; displaySeconds: number; onHide: () => void }) {
+  const [status, setStatus] = useState<Status>({ kind: "locating" });
+  const [points, setPoints] = useState<{ pickup: ResolvedPoint | null; destination: ResolvedPoint | null } | null>(null);
+  const onHideRef = useRef(onHide);
+  onHideRef.current = onHide;
+
+  // Auto-hide, restarted when a different offer is shown.
+  useEffect(() => {
+    const timer = window.setTimeout(() => onHideRef.current(), Math.max(1, displaySeconds) * 1000);
+    return () => window.clearTimeout(timer);
+  }, [offer.id, displaySeconds]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onHideRef.current(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    const restoreNames = revealAreaNames(map);
+    return () => {
+      restoreNames();
+      removeRoute(map);
+    };
+  }, [map]);
+
+  const pickupPostcode = displayPostcode(offer.pickup);
+  const destinationPostcode = displayPostcode(offer.destination);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const markers: maplibregl.Marker[] = [];
+    setStatus({ kind: "locating" });
+
+    void (async () => {
+      const [pickup, destination] = await Promise.all([
+        placeOfferLocation(offer.pickup, controller.signal),
+        placeOfferLocation(offer.destination, controller.signal),
+      ]);
+      if (controller.signal.aborted) return;
+      setPoints({ pickup, destination });
+      const bounds = new maplibregl.LngLatBounds();
+      if (pickup) {
+        markers.push(new maplibregl.Marker({ element: pin("A", "pickup") }).setLngLat([pickup.longitude, pickup.latitude]).addTo(map));
+        bounds.extend([pickup.longitude, pickup.latitude]);
+      }
+      if (destination) {
+        markers.push(new maplibregl.Marker({ element: pin("B", "destination") }).setLngLat([destination.longitude, destination.latitude]).addTo(map));
+        bounds.extend([destination.longitude, destination.latitude]);
+      }
+      if (!pickup || !destination) {
+        removeRoute(map);
+        setStatus({ kind: "unplaced" });
+        if (!bounds.isEmpty()) map.easeTo({ center: bounds.getCenter(), zoom: 11, bearing: 0, pitch: 0, duration: 600 });
+        return;
+      }
+      try {
+        const route = await calculateRoute(pickup, { id: offer.id, name: offer.destination.name ?? "Destination", context: destinationPostcode ?? "", ...destination }, controller.signal);
+        if (controller.signal.aborted) return;
+        drawRoute(map, route.geometry.coordinates, false);
+        for (const coordinate of route.geometry.coordinates) bounds.extend(coordinate);
+        setStatus({ kind: "route", miles: route.distanceMiles });
+      } catch {
+        if (controller.signal.aborted) return;
+        drawRoute(map, [[pickup.longitude, pickup.latitude], [destination.longitude, destination.latitude]], true);
+        setStatus({ kind: "straight", miles: straightLineMiles(pickup, destination) });
+      }
+      map.stop();
+      map.fitBounds(bounds, { padding: PADDING, maxZoom: 14, bearing: 0, pitch: 0, duration: 700 });
+    })();
+
+    return () => {
+      controller.abort();
+      for (const marker of markers) marker.remove();
+    };
+    // Re-place only when a location changes, e.g. the destination arrives in a later frame.
+  }, [map, offer.id, pickupPostcode, offer.pickup.lat, offer.pickup.lon, destinationPostcode, offer.destination.lat, offer.destination.lon]);
+
+  const warnings = badges(offer);
+  const approximate = points && [points.pickup, points.destination].some((point) => point?.precision === "district");
+
+  return (
+    <section className="offer-onmap" aria-label="Live offer" role="status">
+      {warnings.length > 0 && (
+        <div className="offer-onmap-warnings">
+          {warnings.map((label) => <strong key={label}>⚠ {label}</strong>)}
+        </div>
+      )}
+      <div className="offer-onmap-boxes">
+        <div><small>To A</small><b>{formatLeg(offer.pickupMinutes, offer.pickupMiles)}</b></div>
+        <div><small>Trip</small><b>{formatLeg(offer.tripMinutes, offer.tripMiles)}</b></div>
+        <div className="fare"><small>Fare</small><b>{formatPounds(offer.farePence)}</b></div>
+        <button type="button" className="offer-onmap-hide" aria-label="Hide offer" onClick={() => onHideRef.current()}>×</button>
+      </div>
+      <p className="offer-onmap-note">
+        {status.kind === "locating" && "Locating A and B…"}
+        {status.kind === "unplaced" && `Could not place ${points?.pickup ? "B" : points?.destination ? "A" : "A or B"}`}
+        {status.kind === "straight" && "Route unavailable · straight line"}
+        {status.kind === "route" && approximate && "A or B placed at district centre"}
+      </p>
+      <i className="offer-onmap-timer" style={{ animationDuration: `${Math.max(1, displaySeconds)}s` }} key={`${offer.id}-${displaySeconds}`} />
+    </section>
+  );
+}

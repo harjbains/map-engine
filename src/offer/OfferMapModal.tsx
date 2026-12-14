@@ -3,9 +3,9 @@ import maplibregl from "maplibre-gl";
 import { styleJsonUrl } from "../ported-map/lib/mapbox-client";
 import { mapResourceUrl } from "../ported-map/lib/map-resource-url";
 import { calculateRoute } from "../ported-map/lib/routing";
-import { correctOcrPostcode, postcodeFromText, resolveOfferPostcode, straightLineMiles, type ResolvedPoint } from "./offer-location.js";
+import { displayPostcode, placeOfferLocation as placeLocation, straightLineMiles, type ResolvedPoint } from "./offer-location.js";
 import { formatLeg, formatPounds, offerRates } from "./offer-metrics.js";
-import type { OfferLocation, OfferSnapshot } from "./types.js";
+import type { OfferSnapshot } from "./types.js";
 import "../dashboard/uber-panels.css";
 import "./offer-modal.css";
 
@@ -37,19 +37,6 @@ function drawLine(map: maplibregl.Map, coordinates: [number, number][], dashed: 
   }
   (map.getSource(ROUTE_SOURCE) as maplibregl.GeoJSONSource).setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
   map.setPaintProperty("offer-route-line", "line-dasharray", dashed ? [1.5, 1.5] : [1, 0]);
-}
-
-async function placeLocation(location: OfferLocation, signal: AbortSignal): Promise<ResolvedPoint | null> {
-  if (typeof location.lat === "number" && typeof location.lon === "number") return { latitude: location.lat, longitude: location.lon, precision: "postcode" };
-  const postcode = displayPostcode(location);
-  if (!postcode) return null;
-  return resolveOfferPostcode(postcode, signal).catch(() => null);
-}
-
-/** The postcode to show and place: as sent (OCR-corrected), or read from the end of the address line. */
-function displayPostcode(location: OfferLocation): string | null {
-  if (location.postcode) return correctOcrPostcode(location.postcode) ?? location.postcode.toUpperCase();
-  return postcodeFromText(location.name);
 }
 
 function precisionNote(point: ResolvedPoint | null) {

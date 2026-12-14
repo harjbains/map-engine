@@ -1,4 +1,4 @@
-const SHELL_CACHE = "map-engine-shell-v3-5-3";
+const SHELL_CACHE = "map-engine-shell-v3-6-0";
 const MAP_CACHE = "map-engine-map-v1";
 
 const scopeUrl = new URL(self.registration.scope);

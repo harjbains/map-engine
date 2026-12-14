@@ -28,6 +28,9 @@ export type UberOfferRow = {
   destination_lat: number | null;
   destination_lon: number | null;
   is_dummy: boolean;
+  is_reservation?: boolean;
+  is_multi_stop?: boolean;
+  stop_count?: number | null;
 };
 
 /** Offers older than this when they arrive (e.g. replayed after a signal gap) don't pop up. */
@@ -57,6 +60,9 @@ export function offerFromRow(row: UberOfferRow): OfferSnapshot {
     tripMinutes: row.trip_minutes,
     tripMiles: toNumber(row.trip_miles),
     isDummy: row.is_dummy,
+    isReservation: row.is_reservation ?? false,
+    isMultiStop: (row.is_multi_stop ?? false) || (row.stop_count ?? 0) > 0,
+    stopCount: row.stop_count ?? null,
     pickup: { name: row.pickup_name, area: row.pickup_area, postcode: row.pickup_postcode, lat: row.pickup_lat, lon: row.pickup_lon },
     destination: { name: row.destination_name, area: row.destination_area, postcode: row.destination_postcode, lat: row.destination_lat, lon: row.destination_lon },
   };

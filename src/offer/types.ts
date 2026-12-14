@@ -34,6 +34,11 @@ export type OfferSnapshot = {
   pickupMiles: number | null;
   tripMinutes: number | null;
   tripMiles: number | null;
+  /** Rides Harj tends to avoid; highlighted on the map. */
+  isReservation?: boolean;
+  isMultiStop?: boolean;
+  /** Extra stops, when the card says how many. */
+  stopCount?: number | null;
   /** True for offers from UberIntel's dummy generator. */
   isDummy?: boolean;
   pickup: OfferLocation;

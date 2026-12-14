@@ -1,3 +1,5 @@
+import type { OfferLocation } from "./types.js";
+
 export type ResolvedPoint = {
   latitude: number;
   longitude: number;
@@ -99,4 +101,18 @@ export function straightLineMiles(from: ResolvedPoint, to: ResolvedPoint) {
   const dLon = radians(to.longitude - from.longitude);
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(radians(from.latitude)) * Math.cos(radians(to.latitude)) * Math.sin(dLon / 2) ** 2;
   return 3958.8 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/** The postcode to show and place: as sent (OCR-corrected), or read from the end of the address line. */
+export function displayPostcode(location: OfferLocation): string | null {
+  if (location.postcode) return correctOcrPostcode(location.postcode) ?? location.postcode.toUpperCase();
+  return postcodeFromText(location.name);
+}
+
+/** Map position for an offer location: its own lat/lon, else its postcode looked up. */
+export async function placeOfferLocation(location: OfferLocation, signal?: AbortSignal): Promise<ResolvedPoint | null> {
+  if (typeof location.lat === "number" && typeof location.lon === "number") return { latitude: location.lat, longitude: location.lon, precision: "postcode" };
+  const postcode = displayPostcode(location);
+  if (!postcode) return null;
+  return resolveOfferPostcode(postcode, signal).catch(() => null);
 }

@@ -180,6 +180,22 @@ export function SettingsPanel({ settings, offlinePack, packRadius, packProgress,
           </section>
 
           <section className="settings-group">
+            <h3>Live offers</h3>
+            <label className="range-setting">
+              <span>Show each offer on the map for <b>{Math.round(settings.offerDisplaySeconds)} s</b></span>
+              <input
+                type="range"
+                min="5"
+                max="60"
+                step="5"
+                value={settings.offerDisplaySeconds}
+                onChange={(event) => onBatchSettings({ offerDisplaySeconds: Number(event.target.value) })}
+              />
+            </label>
+            <p className="settings-note">Offers from UberIntel zoom the map out to show pickup (A), destination (B) and the route, then the map returns to following you. The Last job button shows the latest offer again.</p>
+          </section>
+
+          <section className="settings-group">
             <h3>Driving view</h3>
             <Toggle label="Auto-refresh &amp; auto-centre GPS" checked={settings.autoRefreshLocation} onChange={(value) => onToggle("autoRefreshLocation", value)} />
             <Toggle label="Night map mode" checked={settings.darkMode} onChange={(value) => onToggle("darkMode", value)} />
