@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import { calculateRoute } from "../ported-map/lib/routing";
 import { displayPostcode, placeOfferLocation, straightLineMiles, type ResolvedPoint } from "./offer-location.js";
-import { formatLeg, formatPounds } from "./offer-metrics.js";
+import { formatPounds, legText, type Leg } from "./offer-metrics.js";
 import type { OfferSnapshot } from "./types.js";
 import "./offer-modal.css";
 import "./offer-on-map.css";
@@ -57,6 +57,8 @@ function revealAreaNames(map: maplibregl.Map) {
 }
 
 type Status = { kind: "locating" } | { kind: "route"; miles: number } | { kind: "straight"; miles: number } | { kind: "unplaced" };
+type CarPosition = { latitude: number; longitude: number };
+
 
 function badges(offer: OfferSnapshot) {
   const list: string[] = [];
@@ -70,8 +72,12 @@ function badges(offer: OfferSnapshot) {
  * zoomed out with area names, plus small boxes for distance to A, trip and fare.
  * Hides itself after `displaySeconds`.
  */
-export function OfferOnMap({ map, offer, displaySeconds, onHide }: { map: maplibregl.Map; offer: OfferSnapshot; displaySeconds: number; onHide: () => void }) {
+export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null }: { map: maplibregl.Map; offer: OfferSnapshot; displaySeconds: number; onHide: () => void; car?: CarPosition | null }) {
   const [status, setStatus] = useState<Status>({ kind: "locating" });
+  const [tripEstimate, setTripEstimate] = useState<Leg | null>(null);
+  const [toAEstimate, setToAEstimate] = useState<Leg | null>(null);
+  const carRef = useRef(car);
+  carRef.current = car;
   const [points, setPoints] = useState<{ pickup: ResolvedPoint | null; destination: ResolvedPoint | null } | null>(null);
   const onHideRef = useRef(onHide);
   onHideRef.current = onHide;
@@ -103,6 +109,8 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide }: { map: maplib
     const controller = new AbortController();
     const markers: maplibregl.Marker[] = [];
     setStatus({ kind: "locating" });
+    setTripEstimate(null);
+    setToAEstimate(null);
 
     void (async () => {
       const [pickup, destination] = await Promise.all([
@@ -111,6 +119,13 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide }: { map: maplib
       ]);
       if (controller.signal.aborted) return;
       setPoints({ pickup, destination });
+      const carNow = carRef.current;
+      if (pickup && carNow && (offer.pickupMinutes === null || offer.pickupMiles === null)) {
+        // The phone missed the distance to A: estimate it from the car's GPS position.
+        calculateRoute(carNow, { id: `${offer.id}-to-a`, name: "Pickup", context: pickupPostcode ?? "", ...pickup }, controller.signal)
+          .then((leg) => { if (!controller.signal.aborted) setToAEstimate({ minutes: leg.durationMinutes, miles: leg.distanceMiles }); })
+          .catch(() => { if (!controller.signal.aborted) setToAEstimate({ minutes: null, miles: straightLineMiles({ ...carNow, precision: "postcode" }, pickup) }); });
+      }
       const bounds = new maplibregl.LngLatBounds();
       if (pickup) {
         markers.push(new maplibregl.Marker({ element: pin("A", "pickup") }).setLngLat([pickup.longitude, pickup.latitude]).addTo(map));
@@ -132,10 +147,12 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide }: { map: maplib
         drawRoute(map, route.geometry.coordinates, false);
         for (const coordinate of route.geometry.coordinates) bounds.extend(coordinate);
         setStatus({ kind: "route", miles: route.distanceMiles });
+        setTripEstimate({ minutes: route.durationMinutes, miles: route.distanceMiles });
       } catch {
         if (controller.signal.aborted) return;
         drawRoute(map, [[pickup.longitude, pickup.latitude], [destination.longitude, destination.latitude]], true);
         setStatus({ kind: "straight", miles: straightLineMiles(pickup, destination) });
+        setTripEstimate({ minutes: null, miles: straightLineMiles(pickup, destination) });
       }
       map.stop();
       map.fitBounds(bounds, { padding: PADDING, maxZoom: 14, bearing: 0, pitch: 0, duration: 700 });
@@ -149,7 +166,8 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide }: { map: maplib
   }, [map, offer.id, pickupPostcode, offer.pickup.lat, offer.pickup.lon, destinationPostcode, offer.destination.lat, offer.destination.lon]);
 
   const warnings = badges(offer);
-  const approximate = points && [points.pickup, points.destination].some((point) => point?.precision === "district");
+  const roughPoints = points ? ([["A", points.pickup], ["B", points.destination]] as const).filter(([, point]) => point?.precision === "district").map(([letter]) => letter) : [];
+  const approximateNote = roughPoints.length ? `${roughPoints.join(" and ")} approximate (no full postcode on the card)` : null;
 
   return (
     <section className="offer-onmap" aria-label="Live offer" role="status">
@@ -159,8 +177,8 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide }: { map: maplib
         </div>
       )}
       <div className="offer-onmap-boxes">
-        <div><small>To A</small><b>{formatLeg(offer.pickupMinutes, offer.pickupMiles)}</b></div>
-        <div><small>Trip</small><b>{formatLeg(offer.tripMinutes, offer.tripMiles)}</b></div>
+        <div><small>To A</small><b>{legText({ minutes: offer.pickupMinutes, miles: offer.pickupMiles }, toAEstimate)}</b></div>
+        <div><small>Trip</small><b>{legText({ minutes: offer.tripMinutes, miles: offer.tripMiles }, tripEstimate)}</b></div>
         <div className="fare"><small>Fare</small><b>{formatPounds(offer.farePence)}</b></div>
         <button type="button" className="offer-onmap-hide" aria-label="Hide offer" onClick={() => onHideRef.current()}>×</button>
       </div>
@@ -168,7 +186,7 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide }: { map: maplib
         {status.kind === "locating" && "Locating A and B…"}
         {status.kind === "unplaced" && `Could not place ${points?.pickup ? "B" : points?.destination ? "A" : "A or B"}`}
         {status.kind === "straight" && "Route unavailable · straight line"}
-        {status.kind === "route" && approximate && "A or B placed at district centre"}
+        {status.kind === "route" && approximateNote}
       </p>
       <i className="offer-onmap-timer" style={{ animationDuration: `${Math.max(1, displaySeconds)}s` }} key={`${offer.id}-${displaySeconds}`} />
     </section>

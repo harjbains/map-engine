@@ -1324,10 +1324,10 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   return (
     <main className={`drive-shell ${shellInterfaceClass}${dashboard ? " uber-active" : ""}`}>
       <div ref={mapNode} className="map-surface" aria-label="Live Map Engine road map" />
-      {settings.postcodeWatermark && <PostcodeWatermark latitude={fix?.latitude ?? null} longitude={fix?.longitude ?? null} />}
+      {settings.postcodeWatermark && !(latestOffer && shownOfferId === latestOffer.id) && <PostcodeWatermark latitude={fix?.latitude ?? null} longitude={fix?.longitude ?? null} />}
       <div ref={vehicleElementRef} className="vehicle-map-marker" aria-label="Vehicle position" hidden={!fix} />
       {mapReady && mapRef.current && latestOffer && shownOfferId === latestOffer.id && (
-        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={settings.offerDisplaySeconds} onHide={hideOffer} />
+        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={settings.offerDisplaySeconds} onHide={hideOffer} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} />
       )}
       <MapHeader
         darkMode={settings.darkMode}

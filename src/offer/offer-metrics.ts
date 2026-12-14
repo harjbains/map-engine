@@ -21,3 +21,15 @@ export function formatLeg(minutes: number | null, miles: number | null) {
   const parts = [minutes === null ? null : `${minutes} min`, miles === null ? null : `${miles.toFixed(1)} mi`].filter(Boolean);
   return parts.length ? parts.join(" · ") : "–";
 }
+
+export type Leg = { minutes: number | null; miles: number | null };
+
+/** The phone's reading wins; a missing part is filled from our own route estimate, marked with ≈. */
+export function legText(read: Leg, estimate: Leg | null) {
+  if (read.minutes !== null && read.miles !== null) return formatLeg(read.minutes, read.miles);
+  if (!estimate) return formatLeg(read.minutes, read.miles);
+  const minutes = read.minutes ?? (estimate.minutes === null ? null : Math.max(1, Math.round(estimate.minutes)));
+  const miles = read.miles ?? (estimate.miles === null ? null : Math.round(estimate.miles * 10) / 10);
+  const text = formatLeg(minutes, miles);
+  return text === "–" ? text : `≈ ${text}`;
+}
