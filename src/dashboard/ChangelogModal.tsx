@@ -6,12 +6,16 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
       <header>
         <div>
           <small>MAP-ENGINE</small>
-          <h1>v3.6.0 Updates</h1>
+          <h1>v3.6.1 Updates</h1>
           <p>Offers drawn on the main map, reservation &amp; multi-stop warnings</p>
         </div>
         <button type="button" aria-label="Close changelog" onClick={onClose}>×</button>
       </header>
       <div style={{ padding: "10px 0", display: "grid", gap: "10px", color: "#d9f5ff", lineHeight: 1.4 }}>
+        <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
+          <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Offer Map Fixes &amp; Steady Street Names</h3>
+          <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>When the phone misses the times or miles, To A and Trip are estimated from the route (marked ≈). The big postcode watermark hides while an offer is shown so town names stay readable, and the note says which pin is approximate. Area names (suburbs, neighbourhoods, hamlets) and full-strength village names show while a job is on the map. The pickup and destination postcodes sit beside A and B (switch off in Settings → Live offers). Pins and a dashed line appear straight away while the road route loads. The JOB button now sits first in the row and works as a toggle: press to show the last job (no timer), press again to hide it. Street names no longer slide along the road when the map zooms or new map tiles load.</p>
+        </article>
         <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Offers On The Main Map</h3>
           <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>Live offers now draw A, B and the route straight onto the main map, zoomed out with town and village names, instead of a pop-up window. Small boxes show distance to A, trip miles and a discreet fare. Reservations and multi-stop rides flash a red warning. The offer hides itself after the time set in Settings (Live offers, default 20 s), and the JOB button brings the last offer back.</p>

@@ -248,53 +248,38 @@ function interpolateAlongPolyline(
 }
 
 /** Extracts a sub-polyline centered symmetrically around anchorDistPx so line-center lands right on the anchor. */
+/** Point `extraPx` beyond one end of the polyline, continuing the direction of its end segment. */
+function extendBeyondEnd(poly: ProjectedPolyline, atStart: boolean, extraPx: number): [number, number] {
+  const n = poly.coords.length;
+  const [inner, outer] = atStart ? [1, 0] : [n - 2, n - 1];
+  const a = poly.coords[inner];
+  const b = poly.coords[outer];
+  const segPx = Math.hypot(poly.screen[outer].x - poly.screen[inner].x, poly.screen[outer].y - poly.screen[inner].y);
+  if (segPx < 0.5 || extraPx <= 0) return b;
+  const t = extraPx / segPx;
+  return [b[0] + (b[0] - a[0]) * t, b[1] + (b[1] - a[1]) * t];
+}
+
+/**
+ * A slice of the road centred exactly on the anchor, so a line-center label sits on the anchor.
+ * Near the end of a tile piece the short side is continued straight on; an off-centre slice made
+ * labels slide along the road ("walk") whenever the zoom or the loaded tile pieces changed.
+ */
 function sliceCenteredPolyline(poly: ProjectedPolyline, anchorDistPx: number, halfWindowPx = LABEL_SLICE_HALF_PX): [number, number][] {
-  const availLeft = Math.max(0, anchorDistPx);
-  const availRight = Math.max(0, poly.totalPx - anchorDistPx);
-  const symHalf = Math.min(halfWindowPx, Math.max(availLeft, availRight));
+  const anchor = Math.max(0, Math.min(poly.totalPx, anchorDistPx));
+  const half = Math.max(MIN_RENDERABLE_LINE_PX / 2, Math.min(halfWindowPx, Math.max(anchor, poly.totalPx - anchor)));
+  const fromDist = anchor - half;
+  const toDist = anchor + half;
 
-  const startDist = Math.max(0, anchorDistPx - Math.min(symHalf, availLeft));
-  const endDist = Math.min(poly.totalPx, anchorDistPx + Math.min(symHalf, availRight));
-
-  // Keep the midpoint aligned with anchorDistPx by matching left and right spans where possible
-  const leftSpan = anchorDistPx - startDist;
-  const rightSpan = endDist - anchorDistPx;
-  const balancedSpan = Math.min(leftSpan, rightSpan);
-
-  let fromDist = startDist;
-  let toDist = endDist;
-  if (balancedSpan >= 45) {
-    fromDist = anchorDistPx - balancedSpan;
-    toDist = anchorDistPx + balancedSpan;
-  }
-
-  const startPt = interpolateAlongPolyline(poly, fromDist).coord;
-  const endPt = interpolateAlongPolyline(poly, toDist).coord;
-  const coords: [number, number][] = [startPt];
-
+  const coords: [number, number][] = [];
+  coords.push(fromDist < 0 ? extendBeyondEnd(poly, true, -fromDist) : interpolateAlongPolyline(poly, fromDist).coord);
+  if (fromDist < 0) coords.push(poly.coords[0]);
   for (let i = 1; i < poly.coords.length - 1; i += 1) {
     const d = poly.cumPx[i];
-    if (d > fromDist + 0.5 && d < toDist - 0.5) {
-      coords.push(poly.coords[i]);
-    }
+    if (d > fromDist + 0.5 && d < toDist - 0.5) coords.push(poly.coords[i]);
   }
-  coords.push(endPt);
-
-  // Ensure short road stubs still have enough pixel length for MapLibre line-center to render the street name
-  const slicePx = toDist - fromDist;
-  if (slicePx < MIN_RENDERABLE_LINE_PX && coords.length >= 2) {
-    const first = coords[0];
-    const last = coords[coords.length - 1];
-    const dLon = last[0] - first[0];
-    const dLat = last[1] - first[1];
-    const scale = slicePx > 1 ? (MIN_RENDERABLE_LINE_PX / slicePx - 1) * 0.5 : 0;
-    if (scale > 0 && (Math.abs(dLon) > 1e-8 || Math.abs(dLat) > 1e-8)) {
-      const extStart: [number, number] = [first[0] - dLon * scale, first[1] - dLat * scale];
-      const extEnd: [number, number] = [last[0] + dLon * scale, last[1] + dLat * scale];
-      return [extStart, ...coords, extEnd];
-    }
-  }
-
+  if (toDist > poly.totalPx) coords.push(poly.coords[poly.coords.length - 1]);
+  coords.push(toDist > poly.totalPx ? extendBeyondEnd(poly, false, toDist - poly.totalPx) : interpolateAlongPolyline(poly, toDist).coord);
   return coords;
 }
 

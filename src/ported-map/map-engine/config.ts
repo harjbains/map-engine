@@ -110,6 +110,7 @@ export type Settings = {
   pitch: number;
   /** How long a live offer stays on the map before it hides itself. */
   offerDisplaySeconds: number;
+  offerPinPostcodes: boolean;
 };
 
 export type VehicleFix = Point & {
@@ -163,6 +164,7 @@ export const DEFAULT_SETTINGS: Settings = {
   routeProfile: "fast",
   pitch: 55,
   offerDisplaySeconds: 20,
+  offerPinPostcodes: true,
 };
 
 export const STORAGE_KEYS = {
@@ -174,7 +176,7 @@ export const STORAGE_KEYS = {
   locationGranted: "map-engine-location-granted-v1",
 } as const;
 
-export const APP_VERSION = "v3.6.0";
+export const APP_VERSION = "v3.6.1";
 export const ROUTE_TIMEOUT_MS = 18_000;
 export const DEFAULT_START = { longitude: -2.152557, latitude: 52.556476, zoom: 15.3 } as const;
 

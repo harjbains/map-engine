@@ -179,3 +179,32 @@ test("low density prioritizes junctions along the road being travelled while hid
   assert.ok(lordswoodDetailed.properties.sortKey < oakDetailed.properties.sortKey, "junction street must outrank background street");
   assert.ok(getDensityPreset(10).textPadding > getDensityPreset(90).textPadding);
 });
+
+import { planStreetLabels as planForWalkTest } from "../src/ported-map/map-engine/street-label-engine.ts";
+
+test("street labels stay put when zoom wobbles or tile pieces change (no walking)", () => {
+  const road: [number, number][] = [];
+  for (let i = 0; i <= 200; i += 1) road.push([-2.1 + i * 0.0002, 52.55 + Math.sin(i / 12) * 0.0008]);
+  const pieces = [road.slice(0, 90), road.slice(89)];
+  const midpoints: number[] = [];
+  let previous = new Map();
+  for (let step = 0; step < 30; step += 1) {
+    const zoom = 15 + Math.sin(step / 5) * 0.15;
+    const scale = 256 * 2 ** zoom / 360;
+    const cx = -2.085 + step * 0.00005;
+    const project = ([lon, lat]: [number, number]) => ({ x: 400 + (lon - cx) * scale, y: 400 - (lat - 52.552) * scale * 1.64 });
+    const segments = (step % 2 ? [road] : pieces).map((coordinates) => ({ name: "Test Road", roadClass: "secondary", coordinates }));
+    const result = planForWalkTest({ segments, viewportWidth: 800, viewportHeight: 800, zoom, project, density: 60, currentRoad: null, vehiclePoint: null, activeRoute: null, previousAnchors: previous });
+    previous = result.nextAnchors;
+    const line = result.features[0].geometry.coordinates as [number, number][];
+    const lengths = line.slice(1).map((point, i) => Math.hypot(point[0] - line[i][0], (point[1] - line[i][1]) * 1.64));
+    const total = lengths.reduce((sum, length) => sum + length, 0);
+    let walked = 0;
+    for (let i = 0; i < lengths.length; i += 1) {
+      if (walked + lengths[i] >= total / 2) { midpoints.push(line[i][0] + (line[i + 1][0] - line[i][0]) * ((total / 2 - walked) / lengths[i])); break; }
+      walked += lengths[i];
+    }
+  }
+  const spread = Math.max(...midpoints) - Math.min(...midpoints);
+  assert.ok(spread < 0.00005, `label centre moved ${(spread * 69000).toFixed(1)} m`);
+});

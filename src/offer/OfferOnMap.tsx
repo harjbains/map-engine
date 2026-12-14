@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import { calculateRoute } from "../ported-map/lib/routing";
 import { displayPostcode, placeOfferLocation, straightLineMiles, type ResolvedPoint } from "./offer-location.js";
-import { formatLeg, formatPounds } from "./offer-metrics.js";
+import { formatPounds, legText, type Leg } from "./offer-metrics.js";
 import type { OfferSnapshot } from "./types.js";
 import "./offer-modal.css";
 import "./offer-on-map.css";
@@ -15,10 +15,16 @@ const AREA_NAME_MINZOOM = 9;
 const AREA_NAME_LAYERS = ["place-village", "place-town"];
 const PADDING = { top: 250, bottom: 150, left: 110, right: 110 };
 
-function pin(letter: string, tone: "pickup" | "destination") {
+function pin(letter: string, tone: "pickup" | "destination", postcode: string | null) {
   const element = document.createElement("div");
   element.className = `offer-pin ${tone}`;
   element.textContent = letter;
+  if (postcode) {
+    const label = document.createElement("span");
+    label.className = "offer-pin-postcode";
+    label.textContent = postcode;
+    element.append(label);
+  }
   return element;
 }
 
@@ -42,7 +48,11 @@ function removeRoute(map: maplibregl.Map) {
   if (map.getSource(SOURCE)) map.removeSource(SOURCE);
 }
 
-/** Shows more place names while zoomed out; returns a function that restores them. */
+const AREA_LAYER = "live-offer-area-names";
+/** Suburbs, neighbourhoods and hamlets: the base style has no layer for them. */
+const AREA_CLASSES = ["suburb", "quarter", "neighbourhood", "hamlet"];
+
+/** Shows town, village and area (suburb) names while zoomed out; returns a function that restores the map. */
 function revealAreaNames(map: maplibregl.Map) {
   const saved: [string, number, number][] = [];
   for (const id of AREA_NAME_LAYERS) {
@@ -51,12 +61,44 @@ function revealAreaNames(map: maplibregl.Map) {
     saved.push([id, layer.minzoom, layer.maxzoom]);
     map.setLayerZoomRange(id, Math.min(layer.minzoom, AREA_NAME_MINZOOM), layer.maxzoom);
   }
+  // Villages fade below zoom 12; show them fully while a job is on the map.
+  const villageOpacity = map.getLayer("place-village") ? map.getPaintProperty("place-village", "text-opacity") : undefined;
+  if (map.getLayer("place-village")) map.setPaintProperty("place-village", "text-opacity", 1);
+  const village = map.getLayer("place-village") as maplibregl.SymbolLayerSpecification | undefined;
+  if (village && !map.getLayer(AREA_LAYER)) {
+    const paint = (name: "text-color" | "text-halo-color" | "text-halo-width") => map.getPaintProperty("place-village", name);
+    map.addLayer({
+      id: AREA_LAYER,
+      type: "symbol",
+      source: village.source,
+      "source-layer": village["source-layer"] ?? "place",
+      minzoom: AREA_NAME_MINZOOM,
+      filter: ["in", ["get", "class"], ["literal", AREA_CLASSES]],
+      layout: {
+        "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 9, 9.5, 12, 10.5, 15, 12],
+        "text-letter-spacing": 0.03,
+        "text-padding": 4,
+      },
+      paint: {
+        "text-color": (paint("text-color") as string | undefined) ?? "#3d4a50",
+        "text-halo-color": (paint("text-halo-color") as string | undefined) ?? "#efede5",
+        "text-halo-width": (paint("text-halo-width") as number | undefined) ?? 1.4,
+        "text-opacity": 0.85,
+      },
+    }, "place-village");
+  }
   return () => {
     for (const [id, min, max] of saved) if (map.getLayer(id)) map.setLayerZoomRange(id, min, max);
+    if (map.getLayer("place-village")) map.setPaintProperty("place-village", "text-opacity", villageOpacity);
+    if (map.getLayer(AREA_LAYER)) map.removeLayer(AREA_LAYER);
   };
 }
 
 type Status = { kind: "locating" } | { kind: "route"; miles: number } | { kind: "straight"; miles: number } | { kind: "unplaced" };
+type CarPosition = { latitude: number; longitude: number };
+
 
 function badges(offer: OfferSnapshot) {
   const list: string[] = [];
@@ -68,16 +110,21 @@ function badges(offer: OfferSnapshot) {
 /**
  * Draws a live offer on the main map: route from pickup (A) to destination (B),
  * zoomed out with area names, plus small boxes for distance to A, trip and fare.
- * Hides itself after `displaySeconds`.
+ * Hides itself after `displaySeconds` (null: stays until hidden, used for the JOB button).
  */
-export function OfferOnMap({ map, offer, displaySeconds, onHide }: { map: maplibregl.Map; offer: OfferSnapshot; displaySeconds: number; onHide: () => void }) {
+export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, showPostcodes = true }: { map: maplibregl.Map; showPostcodes?: boolean; offer: OfferSnapshot; displaySeconds: number | null; onHide: () => void; car?: CarPosition | null }) {
   const [status, setStatus] = useState<Status>({ kind: "locating" });
+  const [tripEstimate, setTripEstimate] = useState<Leg | null>(null);
+  const [toAEstimate, setToAEstimate] = useState<Leg | null>(null);
+  const carRef = useRef(car);
+  carRef.current = car;
   const [points, setPoints] = useState<{ pickup: ResolvedPoint | null; destination: ResolvedPoint | null } | null>(null);
   const onHideRef = useRef(onHide);
   onHideRef.current = onHide;
 
   // Auto-hide, restarted when a different offer is shown.
   useEffect(() => {
+    if (displaySeconds === null) return;
     const timer = window.setTimeout(() => onHideRef.current(), Math.max(1, displaySeconds) * 1000);
     return () => window.clearTimeout(timer);
   }, [offer.id, displaySeconds]);
@@ -103,6 +150,8 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide }: { map: maplib
     const controller = new AbortController();
     const markers: maplibregl.Marker[] = [];
     setStatus({ kind: "locating" });
+    setTripEstimate(null);
+    setToAEstimate(null);
 
     void (async () => {
       const [pickup, destination] = await Promise.all([
@@ -111,13 +160,20 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide }: { map: maplib
       ]);
       if (controller.signal.aborted) return;
       setPoints({ pickup, destination });
+      const carNow = carRef.current;
+      if (pickup && carNow && (offer.pickupMinutes === null || offer.pickupMiles === null)) {
+        // The phone missed the distance to A: estimate it from the car's GPS position.
+        calculateRoute(carNow, { id: `${offer.id}-to-a`, name: "Pickup", context: pickupPostcode ?? "", ...pickup }, controller.signal)
+          .then((leg) => { if (!controller.signal.aborted) setToAEstimate({ minutes: leg.durationMinutes, miles: leg.distanceMiles }); })
+          .catch(() => { if (!controller.signal.aborted) setToAEstimate({ minutes: null, miles: straightLineMiles({ ...carNow, precision: "postcode" }, pickup) }); });
+      }
       const bounds = new maplibregl.LngLatBounds();
       if (pickup) {
-        markers.push(new maplibregl.Marker({ element: pin("A", "pickup") }).setLngLat([pickup.longitude, pickup.latitude]).addTo(map));
+        markers.push(new maplibregl.Marker({ element: pin("A", "pickup", showPostcodes ? pickupPostcode : null) }).setLngLat([pickup.longitude, pickup.latitude]).addTo(map));
         bounds.extend([pickup.longitude, pickup.latitude]);
       }
       if (destination) {
-        markers.push(new maplibregl.Marker({ element: pin("B", "destination") }).setLngLat([destination.longitude, destination.latitude]).addTo(map));
+        markers.push(new maplibregl.Marker({ element: pin("B", "destination", showPostcodes ? destinationPostcode : null) }).setLngLat([destination.longitude, destination.latitude]).addTo(map));
         bounds.extend([destination.longitude, destination.latitude]);
       }
       if (!pickup || !destination) {
@@ -126,19 +182,31 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide }: { map: maplib
         if (!bounds.isEmpty()) map.easeTo({ center: bounds.getCenter(), zoom: 11, bearing: 0, pitch: 0, duration: 600 });
         return;
       }
+      // Zoom to A and B with a dashed line straight away; the road route replaces it when it arrives.
+      drawRoute(map, [[pickup.longitude, pickup.latitude], [destination.longitude, destination.latitude]], true);
+      const first = { west: bounds.getWest(), east: bounds.getEast(), south: bounds.getSouth(), north: bounds.getNorth() };
+      map.stop();
+      map.fitBounds(bounds, { padding: PADDING, maxZoom: 14, bearing: 0, pitch: 0, duration: 500 });
       try {
         const route = await calculateRoute(pickup, { id: offer.id, name: offer.destination.name ?? "Destination", context: destinationPostcode ?? "", ...destination }, controller.signal);
         if (controller.signal.aborted) return;
         drawRoute(map, route.geometry.coordinates, false);
         for (const coordinate of route.geometry.coordinates) bounds.extend(coordinate);
         setStatus({ kind: "route", miles: route.distanceMiles });
+        setTripEstimate({ minutes: route.durationMinutes, miles: route.distanceMiles });
       } catch {
         if (controller.signal.aborted) return;
         drawRoute(map, [[pickup.longitude, pickup.latitude], [destination.longitude, destination.latitude]], true);
         setStatus({ kind: "straight", miles: straightLineMiles(pickup, destination) });
+        setTripEstimate({ minutes: null, miles: straightLineMiles(pickup, destination) });
       }
-      map.stop();
-      map.fitBounds(bounds, { padding: PADDING, maxZoom: 14, bearing: 0, pitch: 0, duration: 700 });
+      // Refit only if the road route runs outside the first view.
+      const slackLon = Math.max(0.01, (first.east - first.west) * 0.25);
+      const slackLat = Math.max(0.006, (first.north - first.south) * 0.25);
+      if (bounds.getWest() < first.west - slackLon || bounds.getEast() > first.east + slackLon
+        || bounds.getSouth() < first.south - slackLat || bounds.getNorth() > first.north + slackLat) {
+        map.fitBounds(bounds, { padding: PADDING, maxZoom: 14, bearing: 0, pitch: 0, duration: 400 });
+      }
     })();
 
     return () => {
@@ -146,10 +214,11 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide }: { map: maplib
       for (const marker of markers) marker.remove();
     };
     // Re-place only when a location changes, e.g. the destination arrives in a later frame.
-  }, [map, offer.id, pickupPostcode, offer.pickup.lat, offer.pickup.lon, destinationPostcode, offer.destination.lat, offer.destination.lon]);
+  }, [map, offer.id, pickupPostcode, offer.pickup.lat, offer.pickup.lon, destinationPostcode, offer.destination.lat, offer.destination.lon, showPostcodes]);
 
   const warnings = badges(offer);
-  const approximate = points && [points.pickup, points.destination].some((point) => point?.precision === "district");
+  const roughPoints = points ? ([["A", points.pickup], ["B", points.destination]] as const).filter(([, point]) => point?.precision === "district").map(([letter]) => letter) : [];
+  const approximateNote = roughPoints.length ? `${roughPoints.join(" and ")} approximate (no full postcode on the card)` : null;
 
   return (
     <section className="offer-onmap" aria-label="Live offer" role="status">
@@ -159,8 +228,8 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide }: { map: maplib
         </div>
       )}
       <div className="offer-onmap-boxes">
-        <div><small>To A</small><b>{formatLeg(offer.pickupMinutes, offer.pickupMiles)}</b></div>
-        <div><small>Trip</small><b>{formatLeg(offer.tripMinutes, offer.tripMiles)}</b></div>
+        <div><small>To A</small><b>{legText({ minutes: offer.pickupMinutes, miles: offer.pickupMiles }, toAEstimate)}</b></div>
+        <div><small>Trip</small><b>{legText({ minutes: offer.tripMinutes, miles: offer.tripMiles }, tripEstimate)}</b></div>
         <div className="fare"><small>Fare</small><b>{formatPounds(offer.farePence)}</b></div>
         <button type="button" className="offer-onmap-hide" aria-label="Hide offer" onClick={() => onHideRef.current()}>×</button>
       </div>
@@ -168,9 +237,9 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide }: { map: maplib
         {status.kind === "locating" && "Locating A and B…"}
         {status.kind === "unplaced" && `Could not place ${points?.pickup ? "B" : points?.destination ? "A" : "A or B"}`}
         {status.kind === "straight" && "Route unavailable · straight line"}
-        {status.kind === "route" && approximate && "A or B placed at district centre"}
+        {status.kind === "route" && approximateNote}
       </p>
-      <i className="offer-onmap-timer" style={{ animationDuration: `${Math.max(1, displaySeconds)}s` }} key={`${offer.id}-${displaySeconds}`} />
+      {displaySeconds !== null && <i className="offer-onmap-timer" style={{ animationDuration: `${Math.max(1, displaySeconds)}s` }} key={`${offer.id}-${displaySeconds}`} />}
     </section>
   );
 }

@@ -167,3 +167,12 @@ test("offerFromRow maps reservation and multi-stop flags", () => {
   assert.equal(flagged.isMultiStop, true, "a stop count implies a multi-stop ride");
   assert.equal(flagged.stopCount, 2);
 });
+
+import { legText } from "../src/offer/offer-metrics.js";
+
+test("legText keeps the phone's reading and fills gaps from the route estimate", () => {
+  assert.equal(legText({ minutes: 8, miles: 2.3 }, { minutes: 11, miles: 3.04 }), "8 min · 2.3 mi");
+  assert.equal(legText({ minutes: null, miles: null }, { minutes: 11.4, miles: 3.04 }), "≈ 11 min · 3.0 mi");
+  assert.equal(legText({ minutes: 5, miles: null }, { minutes: 9, miles: 4.26 }), "≈ 5 min · 4.3 mi");
+  assert.equal(legText({ minutes: null, miles: null }, null), "–");
+});
