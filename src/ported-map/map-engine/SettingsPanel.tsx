@@ -192,6 +192,7 @@ export function SettingsPanel({ settings, offlinePack, packRadius, packProgress,
                 onChange={(event) => onBatchSettings({ offerDisplaySeconds: Number(event.target.value) })}
               />
             </label>
+            <Toggle label="Postcodes beside A and B" checked={settings.offerPinPostcodes} onChange={(value) => onBatchSettings({ offerPinPostcodes: value })} />
             <p className="settings-note">Offers from UberIntel zoom the map out to show pickup (A), destination (B) and the route, then the map returns to following you. The Last job button shows the latest offer again.</p>
           </section>
 

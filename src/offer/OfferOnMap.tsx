@@ -15,10 +15,16 @@ const AREA_NAME_MINZOOM = 9;
 const AREA_NAME_LAYERS = ["place-village", "place-town"];
 const PADDING = { top: 250, bottom: 150, left: 110, right: 110 };
 
-function pin(letter: string, tone: "pickup" | "destination") {
+function pin(letter: string, tone: "pickup" | "destination", postcode: string | null) {
   const element = document.createElement("div");
   element.className = `offer-pin ${tone}`;
   element.textContent = letter;
+  if (postcode) {
+    const label = document.createElement("span");
+    label.className = "offer-pin-postcode";
+    label.textContent = postcode;
+    element.append(label);
+  }
   return element;
 }
 
@@ -106,7 +112,7 @@ function badges(offer: OfferSnapshot) {
  * zoomed out with area names, plus small boxes for distance to A, trip and fare.
  * Hides itself after `displaySeconds` (null: stays until hidden, used for the JOB button).
  */
-export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null }: { map: maplibregl.Map; offer: OfferSnapshot; displaySeconds: number | null; onHide: () => void; car?: CarPosition | null }) {
+export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, showPostcodes = true }: { map: maplibregl.Map; showPostcodes?: boolean; offer: OfferSnapshot; displaySeconds: number | null; onHide: () => void; car?: CarPosition | null }) {
   const [status, setStatus] = useState<Status>({ kind: "locating" });
   const [tripEstimate, setTripEstimate] = useState<Leg | null>(null);
   const [toAEstimate, setToAEstimate] = useState<Leg | null>(null);
@@ -163,11 +169,11 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null }: {
       }
       const bounds = new maplibregl.LngLatBounds();
       if (pickup) {
-        markers.push(new maplibregl.Marker({ element: pin("A", "pickup") }).setLngLat([pickup.longitude, pickup.latitude]).addTo(map));
+        markers.push(new maplibregl.Marker({ element: pin("A", "pickup", showPostcodes ? pickupPostcode : null) }).setLngLat([pickup.longitude, pickup.latitude]).addTo(map));
         bounds.extend([pickup.longitude, pickup.latitude]);
       }
       if (destination) {
-        markers.push(new maplibregl.Marker({ element: pin("B", "destination") }).setLngLat([destination.longitude, destination.latitude]).addTo(map));
+        markers.push(new maplibregl.Marker({ element: pin("B", "destination", showPostcodes ? destinationPostcode : null) }).setLngLat([destination.longitude, destination.latitude]).addTo(map));
         bounds.extend([destination.longitude, destination.latitude]);
       }
       if (!pickup || !destination) {
@@ -208,7 +214,7 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null }: {
       for (const marker of markers) marker.remove();
     };
     // Re-place only when a location changes, e.g. the destination arrives in a later frame.
-  }, [map, offer.id, pickupPostcode, offer.pickup.lat, offer.pickup.lon, destinationPostcode, offer.destination.lat, offer.destination.lon]);
+  }, [map, offer.id, pickupPostcode, offer.pickup.lat, offer.pickup.lon, destinationPostcode, offer.destination.lat, offer.destination.lon, showPostcodes]);
 
   const warnings = badges(offer);
   const roughPoints = points ? ([["A", points.pickup], ["B", points.destination]] as const).filter(([, point]) => point?.precision === "district").map(([letter]) => letter) : [];

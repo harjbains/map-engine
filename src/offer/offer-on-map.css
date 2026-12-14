@@ -18,3 +18,5 @@
 @keyframes offer-countdown{to{transform:scaleX(0)}}
 .zoom-controls button.offer-last-job,.drive-shell .zoom-controls button.offer-last-job{font-weight:900;font-size:13px!important;letter-spacing:0;line-height:1;padding:0;overflow:hidden}
 .zoom-controls button.offer-last-job[aria-pressed="true"]{outline:3px solid #35f1bd;outline-offset:-3px}
+.offer-pin{position:relative}
+.offer-pin-postcode{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);white-space:nowrap;padding:3px 8px;border-radius:7px;background:#04121bdd;color:#e6f6ff;font-size:14px;font-weight:800;letter-spacing:.02em;box-shadow:0 2px 8px #0007;pointer-events:none}

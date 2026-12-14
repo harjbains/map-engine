@@ -110,6 +110,7 @@ export type Settings = {
   pitch: number;
   /** How long a live offer stays on the map before it hides itself. */
   offerDisplaySeconds: number;
+  offerPinPostcodes: boolean;
 };
 
 export type VehicleFix = Point & {
@@ -163,6 +164,7 @@ export const DEFAULT_SETTINGS: Settings = {
   routeProfile: "fast",
   pitch: 55,
   offerDisplaySeconds: 20,
+  offerPinPostcodes: true,
 };
 
 export const STORAGE_KEYS = {
