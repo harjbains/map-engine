@@ -78,6 +78,14 @@ export async function resolveOfferPostcode(postcode: string, signal?: AbortSigna
   const init: RequestInit = { headers: { Accept: "application/json" } };
   if (signal) init.signal = signal;
 
+  // The district centre is fetched at the same time as the full postcode, so a miss costs no extra round trip.
+  const outcode = (corrected ?? normalised).split(" ")[0];
+  const districtLookup = outcode
+    ? fetchImpl(`${POSTCODES_IO}/outcodes/${encodeURIComponent(outcode)}`, init)
+      .then(async (district) => district.ok ? point((await district.json() as PostcodesIoBody).result, "district") : null)
+      .catch(() => null)
+    : Promise.resolve(null);
+
   for (const candidate of [normalised, corrected]) {
     if (!candidate || !candidate.includes(" ")) continue;
     const response = await fetchImpl(`${POSTCODES_IO}/postcodes/${encodeURIComponent(candidate)}`, init);
@@ -87,11 +95,7 @@ export async function resolveOfferPostcode(postcode: string, signal?: AbortSigna
     if (found) return found;
   }
 
-  const outcode = (corrected ?? normalised).split(" ")[0];
-  if (!outcode) return null;
-  const district = await fetchImpl(`${POSTCODES_IO}/outcodes/${encodeURIComponent(outcode)}`, init);
-  if (!district.ok) return null;
-  return point((await district.json() as PostcodesIoBody).result, "district");
+  return districtLookup;
 }
 
 /** Great-circle distance in miles, used when no driving route is available. */
@@ -114,5 +118,16 @@ export async function placeOfferLocation(location: OfferLocation, signal?: Abort
   if (typeof location.lat === "number" && typeof location.lon === "number") return { latitude: location.lat, longitude: location.lon, precision: "postcode" };
   const postcode = displayPostcode(location);
   if (!postcode) return null;
-  return resolveOfferPostcode(postcode, signal).catch(() => null);
+  // Cached for the page's lifetime: fill-in updates and the JOB button re-place the same postcodes instantly.
+  const key = postcode.toUpperCase();
+  let lookup = placedPostcodes.get(key);
+  if (!lookup) {
+    lookup = resolveOfferPostcode(postcode).catch(() => null);
+    placedPostcodes.set(key, lookup);
+    void lookup.then((found) => { if (!found) placedPostcodes.delete(key); });
+  }
+  const found = await lookup;
+  return signal?.aborted ? null : found;
 }
+
+const placedPostcodes = new Map<string, Promise<ResolvedPoint | null>>();

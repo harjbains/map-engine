@@ -42,10 +42,11 @@ const MAX_ACCEPTED_ACCURACY_METRES = 160;
 const AUTO_RECENTER_IDLE_MS = 8_000;
 const GPS_STALE_WATCHDOG_MS = 10_000;
 
-export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onSaveMileage, onSavePlan, onLoadHistory, onChangeDate, onSignOut, onStartShift, onEndShift, onUpdateShift, onDeleteShift, transition, latestOffer = null }: {
+export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onSaveMileage, onSavePlan, onLoadHistory, onChangeDate, onSignOut, onStartShift, onEndShift, onUpdateShift, onDeleteShift, transition, latestOffer = null, latestOfferIsNew = true }: {
   dashboard: UberDashboard | null; preview: boolean;
   /** Newest live offer from UberIntel (or the ?offer=demo dummy). Shown on the map when it arrives. */
   latestOffer?: OfferSnapshot | null;
+  latestOfferIsNew?: boolean;
   onSaveTodayEarnings: (previewPence: number) => Promise<UberDashboard>;
   onSaveMileage: (milesTenths: number) => Promise<UberDashboard>;
   onSavePlan: (amTargets: number[], pmTargets: number[]) => Promise<UberDashboard>;
@@ -1317,9 +1318,11 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
 
   // A new offer (new id) takes over the map; fill-in updates to the same offer just refresh it.
   const latestOfferId = latestOffer?.id ?? null;
+  const latestOfferIsNewRef = useRef(latestOfferIsNew);
+  latestOfferIsNewRef.current = latestOfferIsNew;
   useEffect(() => {
-    if (latestOfferId && mapReady) showOffer(latestOfferId);
-  }, [latestOfferId, mapReady, showOffer]);
+    if (latestOfferId && mapReady && latestOfferIsNewRef.current) showOffer(latestOfferId);
+  }, [latestOfferId, latestOfferIsNew, mapReady, showOffer]);
 
   const shellInterfaceClass = settings.mapInterface === "classic"
     ? (settings.darkMode ? "iface-classic classic-dark dark" : "iface-classic classic")
@@ -1328,7 +1331,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   return (
     <main className={`drive-shell ${shellInterfaceClass}${dashboard ? " uber-active" : ""}`}>
       <div ref={mapNode} className="map-surface" aria-label="Live Map Engine road map" />
-      {settings.postcodeWatermark && !(latestOffer && shownOfferId === latestOffer.id) && <PostcodeWatermark latitude={fix?.latitude ?? null} longitude={fix?.longitude ?? null} />}
+      {settings.postcodeWatermark && <PostcodeWatermark latitude={fix?.latitude ?? null} longitude={fix?.longitude ?? null} hidden={Boolean(latestOffer && shownOfferId === latestOffer.id)} />}
       <div ref={vehicleElementRef} className="vehicle-map-marker" aria-label="Vehicle position" hidden={!fix} />
       {mapReady && mapRef.current && latestOffer && shownOfferId === latestOffer.id && (
         <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={offerPinned ? null : settings.offerDisplaySeconds} onHide={hideOffer} showPostcodes={settings.offerPinPostcodes} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} />

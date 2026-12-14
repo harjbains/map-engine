@@ -16,7 +16,7 @@ test("resolveOfferPostcode uses a live postcode", async () => {
   const calls: string[] = [];
   const point = await resolveOfferPostcode("DY6 0EN", undefined, async (url) => { calls.push(url); return reply(200, { result: { latitude: 52.501042, longitude: -2.182971 } }); });
   assert.deepEqual(point, { latitude: 52.501042, longitude: -2.182971, precision: "postcode" });
-  assert.equal(calls.length, 1);
+  assert.equal(calls.filter((url) => url.includes("/postcodes/")).length, 1);
 });
 
 test("resolveOfferPostcode falls back to a retired postcode's position", async () => {

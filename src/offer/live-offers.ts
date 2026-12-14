@@ -85,15 +85,30 @@ export function applyOfferUpdate(current: OfferSnapshot | null, row: UberOfferRo
  */
 export function useLiveOffers(client: SupabaseClient<any>, signedIn: boolean) {
   const [offer, setOffer] = useState<OfferSnapshot | null>(null);
+  // True only for an offer that arrived live just now; the last saved offer loaded at start is not shown by itself.
+  const [isNew, setIsNew] = useState(false);
 
   useEffect(() => {
     if (!signedIn) return;
+    let cancelled = false;
+    // After a refresh, load the most recent offer so the JOB button can show it again.
+    void client
+      .from("uber_offers")
+      .select("*")
+      .order("received_at", { ascending: false })
+      .limit(1)
+      .then(({ data }) => {
+        const row = (data as UberOfferRow[] | null)?.[0];
+        if (cancelled || !row) return;
+        setOffer((current) => current ?? offerFromRow(row));
+      });
     const channel = client
       .channel("uber-offers-live")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "uber_offers" }, (payload) => {
         const row = payload.new as UberOfferRow;
         if (!isFreshOffer(row, Date.now())) return;
         setOffer(offerFromRow(row));
+        setIsNew(true);
       })
       // The phone re-sends an offer as later frames read more of the card; refresh it if it is open.
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "uber_offers" }, (payload) => {
@@ -101,8 +116,8 @@ export function useLiveOffers(client: SupabaseClient<any>, signedIn: boolean) {
         setOffer((current) => applyOfferUpdate(current, row));
       })
       .subscribe();
-    return () => { void client.removeChannel(channel); };
+    return () => { cancelled = true; void client.removeChannel(channel); };
   }, [client, signedIn]);
 
-  return { offer, dismiss: () => setOffer(null) };
+  return { offer, isNew, dismiss: () => setOffer(null) };
 }
