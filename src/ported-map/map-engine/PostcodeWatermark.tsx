@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BIRMINGHAM_POSTCODES } from "../lib/birmingham-postcodes";
 
-type Props = { latitude: number | null; longitude: number | null };
+type Props = { latitude: number | null; longitude: number | null; hidden?: boolean };
 type Found = { code: string; area: string };
 
 const LOOKUP_MIN_MOVE_METRES = 120;
@@ -43,7 +43,7 @@ async function lookupPostcode(latitude: number, longitude: number, signal: Abort
  * screen (not the map), so it always floats beside the road being driven.
  * The postcode comes from the vehicle's GPS position, not from the map view.
  */
-export function PostcodeWatermark({ latitude, longitude }: Props) {
+export function PostcodeWatermark({ latitude, longitude, hidden = false }: Props) {
   const [online, setOnline] = useState<Found | null>(null);
   const lastLookup = useRef<{ lat: number; lon: number; at: number } | null>(null);
   const inFlight = useRef<AbortController | null>(null);
@@ -67,7 +67,7 @@ export function PostcodeWatermark({ latitude, longitude }: Props) {
   if (latitude === null || longitude === null) return null;
   const shown = online ?? nearestCentre(latitude, longitude);
   return (
-    <div className="postcode-watermark" aria-hidden="true">
+    <div className="postcode-watermark" aria-hidden="true" style={hidden ? { display: "none" } : undefined}>
       <span className="postcode-watermark-left"><b>{shown.code}</b><small>{shown.area}</small></span>
       <span className="postcode-watermark-right"><b>{shown.code}</b><small>{shown.area}</small></span>
     </div>

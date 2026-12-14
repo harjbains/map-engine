@@ -129,6 +129,8 @@ export default function App() {
   // Live offers sent by the UberIntel phone are drawn on the map automatically while signed in.
   const liveOffer = useLiveOffers(supabaseClient, session === true);
   const latestOffer = liveOffer.offer ?? demoOffer;
+  // Live arrivals and the ?offer=demo job show by themselves; the last saved offer waits for the JOB button.
+  const latestOfferIsNew = liveOffer.offer ? liveOffer.isNew : demoOffer !== null;
 
   return (
     <>
@@ -144,6 +146,7 @@ export default function App() {
         onStartShift={startShift} onEndShift={endShift} onUpdateShift={updateShift} onDeleteShift={deleteShift}
         transition={transition}
         latestOffer={latestOffer}
+        latestOfferIsNew={latestOfferIsNew}
       />
       {session === false && <UberAuthPanel client={supabaseClient} />}
       {!dashboard && error && session && (
