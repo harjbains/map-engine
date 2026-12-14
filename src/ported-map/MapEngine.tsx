@@ -1343,30 +1343,8 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     if (latestOfferId && mapReady && latestOfferIsNewRef.current) showOffer(latestOfferId);
   }, [latestOfferId, latestOfferIsNew, mapReady, showOffer]);
 
-  // Clean screen: hold JOB to bring the other buttons back for 20 seconds.
-  const [controlsRevealed, setControlsRevealed] = useState(false);
-  const jobHoldTimerRef = useRef<number | null>(null);
-  const jobHeldRef = useRef(false);
-  const revealTimerRef = useRef<number | null>(null);
-  const startJobHold = useCallback(() => {
-    jobHeldRef.current = false;
-    if (jobHoldTimerRef.current !== null) window.clearTimeout(jobHoldTimerRef.current);
-    jobHoldTimerRef.current = window.setTimeout(() => {
-      jobHoldTimerRef.current = null;
-      jobHeldRef.current = true;
-      setControlsRevealed(true);
-      if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
-      revealTimerRef.current = window.setTimeout(() => setControlsRevealed(false), 20_000);
-    }, 700);
-  }, []);
-  const cancelJobHold = useCallback(() => {
-    if (jobHoldTimerRef.current !== null) { window.clearTimeout(jobHoldTimerRef.current); jobHoldTimerRef.current = null; }
-  }, []);
-  useEffect(() => () => {
-    if (jobHoldTimerRef.current !== null) window.clearTimeout(jobHoldTimerRef.current);
-    if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
-  }, []);
-  const cleanScreen = settings.cleanScreen && !controlsRevealed && !settingsOpen;
+  // Clean screen: while a ride is on the map only the Ride details button shows; pressing it again brings the normal map back.
+  const cleanScreen = settings.cleanScreen && shownOfferId !== null && !settingsOpen;
 
   const shellInterfaceClass = settings.mapInterface === "classic"
     ? (settings.darkMode ? "iface-classic classic-dark dark" : "iface-classic classic")
@@ -1479,21 +1457,13 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       {<PostcodeLookup openGroup={openPostcodeGroup} onChangeGroup={setOpenPostcodeGroup} />}
 
       <div className="zoom-controls" aria-label="Map zoom and tilt controls">
-        {(latestOffer || settings.cleanScreen) && (
+        {latestOffer && (
           <button
-            className={`offer-last-job${latestOffer ? "" : " empty"}`}
+            className={`offer-last-job${settings.cleanScreen ? " ride-details" : ""}`}
             aria-pressed={shownOfferId !== null}
-            onPointerDown={startJobHold}
-            onPointerUp={cancelJobHold}
-            onPointerLeave={cancelJobHold}
-            onContextMenu={(event) => event.preventDefault()}
-            onClick={() => {
-              if (jobHeldRef.current) { jobHeldRef.current = false; return; }
-              if (!latestOffer) return;
-              if (shownOfferId) hideOffer(); else showOffer(latestOffer.id, true);
-            }}
-            aria-label={shownOfferId ? "Hide the job" : latestOffer ? "Show the last job" : "No job yet"}
-            title="Last ride (hold to show the other buttons)"
+            onClick={() => (shownOfferId ? hideOffer() : showOffer(latestOffer.id, true))}
+            aria-label={shownOfferId ? "Hide the ride and show the map" : "Show the last ride"}
+            title={shownOfferId ? "Back to the map" : "Last ride"}
           >
             {settings.cleanScreen ? "Ride details" : "JOB"}
           </button>

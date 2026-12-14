@@ -14,7 +14,7 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
       <div style={{ padding: "10px 0", display: "grid", gap: "10px", color: "#d9f5ff", lineHeight: 1.4 }}>
         <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Clean Screen</h3>
-          <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>The driving screen now shows just the map and a small Ride details button. Hold it for a second to bring the other buttons back for 20 seconds. Switch it off in Settings → Live offers.</p>
+          <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>While a ride is on the map, every other button hides so the map gets the full screen. Press the small Ride details button to show the last ride, and press it again to go back to the normal map with all buttons. Switch it off in Settings → Live offers.</p>
         </article>
         <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Faster First Job</h3>
