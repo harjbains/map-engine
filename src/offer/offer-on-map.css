@@ -20,3 +20,16 @@
 .zoom-controls button.offer-last-job[aria-pressed="true"]{outline:3px solid #35f1bd;outline-offset:-3px}
 .offer-pin{position:relative}
 .offer-pin-postcode{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);white-space:nowrap;padding:3px 8px;border-radius:7px;background:#04121bdd;color:#e6f6ff;font-size:14px;font-weight:800;letter-spacing:.02em;box-shadow:0 2px 8px #0007;pointer-events:none}
+
+/* Clean screen: only the map and a wide JOB button (hold JOB to show the rest for 20 s). */
+.drive-shell.clean-screen .top-bar,
+.drive-shell.clean-screen .destination-search-toggle,
+.drive-shell.clean-screen .compass-strip,
+.drive-shell.clean-screen .postcode-dock,
+.drive-shell.clean-screen .location-card,
+.drive-shell.clean-screen .drive-controls,
+.drive-shell.clean-screen .zoom-controls > :not(.offer-last-job){display:none!important}
+.drive-shell.clean-screen .zoom-controls button.offer-last-job{width:min(260px,46vw)!important;height:64px!important;border-radius:32px!important;font-size:22px!important;letter-spacing:.12em;background:#04121bee!important;color:#e6f6ff!important;border:3px solid #35f1bd!important;box-shadow:0 6px 18px #0008}
+.drive-shell.clean-screen .zoom-controls button.offer-last-job[aria-pressed="true"]{background:#35f1bd!important;color:#04121b!important;outline:none}
+.drive-shell.clean-screen .zoom-controls button.offer-last-job.empty{opacity:.55}
+.zoom-controls button.offer-last-job{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}

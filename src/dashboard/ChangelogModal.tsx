@@ -6,12 +6,16 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
       <header>
         <div>
           <small>MAP-ENGINE</small>
-          <h1>v3.6.3 Updates</h1>
+          <h1>v3.7.0 Updates</h1>
           <p>Offers drawn on the main map, reservation &amp; multi-stop warnings</p>
         </div>
         <button type="button" aria-label="Close changelog" onClick={onClose}>×</button>
       </header>
       <div style={{ padding: "10px 0", display: "grid", gap: "10px", color: "#d9f5ff", lineHeight: 1.4 }}>
+        <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
+          <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Clean Screen</h3>
+          <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>The driving screen now shows just the map and one wide JOB button. Hold JOB for a second to bring the other buttons back for 20 seconds. Switch it off in Settings → Live offers.</p>
+        </article>
         <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Faster First Job</h3>
           <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>The page now gets ready for jobs before they arrive: it opens the postcode and route connections at start (and keeps them warm every 4 minutes), saves the zoomed-out map tiles around you once, and switches area names on instantly instead of making the map re-read its tiles.</p>
