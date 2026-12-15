@@ -51,3 +51,41 @@ export function totalLegText(pickup: ResolvedLeg, destination: ResolvedLeg) {
   const text = formatLeg(minutes, miles);
   return text !== "–" && (pickup.estimated || destination.estimated) ? `≈ ${text}` : text;
 }
+
+/** Our own router's fastest and lane-avoiding versions of one leg. */
+export type LaneComparison = {
+  fastMinutes: number;
+  fastMiles: number;
+  avoidMinutes: number;
+  avoidMiles: number;
+  /** The lane-avoiding route is (near enough) the fastest one. */
+  same: boolean;
+};
+
+/**
+ * The leg as it would be avoiding narrow lanes. Uber's own time and miles are scaled by how much longer
+ * our router finds the lane-free route than its fastest route, so both legs stay comparable with the card.
+ * With nothing read from the card, our router's own figures are used.
+ */
+export function avoidLanesLeg(shown: ResolvedLeg, comparison: LaneComparison): ResolvedLeg {
+  if (comparison.same) return shown;
+  const timeRatio = comparison.fastMinutes > 0 ? comparison.avoidMinutes / comparison.fastMinutes : 1;
+  const mileRatio = comparison.fastMiles > 0 ? comparison.avoidMiles / comparison.fastMiles : 1;
+  const minutes = shown.minutes !== null ? Math.max(1, Math.round(shown.minutes * timeRatio)) : Math.max(1, Math.round(comparison.avoidMinutes));
+  const miles = Math.round((shown.miles !== null ? shown.miles * mileRatio : comparison.avoidMiles) * 10) / 10;
+  return { minutes, miles, estimated: true };
+}
+
+/** Whether two router results are the same road route for display purposes. */
+export function sameRoute(fastMiles: number, avoidMiles: number, fastMinutes: number, avoidMinutes: number) {
+  return Math.abs(avoidMiles - fastMiles) < 0.05 && Math.abs(avoidMinutes - fastMinutes) < 1;
+}
+
+/** "≈ 12 min · 5.4 mi" for a lane-avoiding leg; "same" when it matches the fastest route. */
+export function laneLegText(shown: ResolvedLeg, comparison: LaneComparison | null) {
+  if (!comparison) return "–";
+  if (comparison.same) return "same";
+  const leg = avoidLanesLeg(shown, comparison);
+  const text = formatLeg(leg.minutes, leg.miles);
+  return text === "–" ? text : `≈ ${text}`;
+}

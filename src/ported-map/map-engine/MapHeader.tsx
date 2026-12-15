@@ -1,4 +1,4 @@
-import { APP_VERSION } from "./config";
+import { APP_VERSION, IS_BETA } from "./config";
 import type { TrafficHealthState } from "../lib/traffic";
 
 type MapHeaderProps = {
@@ -46,7 +46,7 @@ export function MapHeader({
       <div className="brand-tools">
         <div className="brand-lockup" onClick={() => (window as any).showChangelog?.()} style={{ cursor: "pointer" }}>
           <span className="brand-mark" aria-hidden="true" />
-          <div><strong>MAP ENGINE</strong><span className="brand-status"><small className="brand-version">{APP_VERSION}</small></span></div>
+          <div><strong>MAP ENGINE</strong><span className="brand-status"><small className={`brand-version${IS_BETA ? " beta" : ""}`}>{IS_BETA ? `${APP_VERSION} BETA` : APP_VERSION}</small></span></div>
         </div>
       </div>
       <div className="header-actions">

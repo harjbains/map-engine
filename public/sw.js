@@ -1,8 +1,9 @@
-const SHELL_CACHE = "map-engine-shell-v3-7-3";
-const MAP_CACHE = "map-engine-map-v1";
-
 const scopeUrl = new URL(self.registration.scope);
 const scopePath = scopeUrl.pathname === "/" ? "" : scopeUrl.pathname.replace(/\/$/, "");
+// The Beta copy (/map-engine/beta/) keeps its own shell cache so the two copies never delete each other's.
+const SHELL_PREFIX = scopePath.endsWith("/beta") ? "map-engine-beta-shell-" : "map-engine-shell-";
+const SHELL_CACHE = `${SHELL_PREFIX}v3-8-0`;
+const MAP_CACHE = "map-engine-map-v1";
 
 const SHELL = [
   `${scopePath}/manifest.webmanifest`,
@@ -34,7 +35,7 @@ self.addEventListener("install", (event) => {
 
 async function activateAppShell() {
   const keys = await caches.keys();
-  await Promise.all(keys.filter((key) => key.startsWith("map-engine-shell-") && key !== SHELL_CACHE).map((key) => caches.delete(key)));
+  await Promise.all(keys.filter((key) => key.startsWith(SHELL_PREFIX) && key !== SHELL_CACHE).map((key) => caches.delete(key)));
   await self.clients.claim();
 }
 

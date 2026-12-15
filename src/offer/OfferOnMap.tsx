@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import { calculateRoute } from "../ported-map/lib/routing";
 import { displayPostcode, placeOfferLocation, straightLineMiles, type ResolvedPoint } from "./offer-location.js";
-import { formatPounds, legText, resolveLeg, totalLegText, type Leg } from "./offer-metrics.js";
+import { avoidLanesLeg, formatPounds, laneLegText, legText, resolveLeg, totalLegText, type Leg } from "./offer-metrics.js";
+import { compareAvoidLanes, type LaneRoute } from "./offer-avoid-lanes.js";
+import type { Destination } from "../ported-map/lib/geocoding";
 import type { OfferSnapshot } from "./types.js";
 import { setOfferPlaceNames } from "./offer-warmup.js";
 import "./offer-modal.css";
@@ -48,6 +50,24 @@ function removeRoute(map: maplibregl.Map) {
   if (map.getSource(SOURCE)) map.removeSource(SOURCE);
 }
 
+const LANES_SOURCE = "live-offer-avoid-lanes";
+const LANES_LINE = "live-offer-avoid-lanes-line";
+export const AVOID_LANES_COLOUR = "#f5a524";
+
+/** Beta: the lane-avoiding A→B route in amber, under the blue fastest route, so it shows where they differ. */
+function drawLanesRoute(map: maplibregl.Map, coordinates: [number, number][] | null) {
+  if (!coordinates) {
+    if (map.getLayer(LANES_LINE)) map.removeLayer(LANES_LINE);
+    if (map.getSource(LANES_SOURCE)) map.removeSource(LANES_SOURCE);
+    return;
+  }
+  if (!map.getSource(LANES_SOURCE)) {
+    map.addSource(LANES_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer({ id: LANES_LINE, type: "line", source: LANES_SOURCE, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": AVOID_LANES_COLOUR, "line-width": 9, "line-opacity": 0.95 } }, map.getLayer(CASING) ? CASING : firstPlaceLayer(map));
+  }
+  (map.getSource(LANES_SOURCE) as maplibregl.GeoJSONSource).setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
+}
+
 type Status = { kind: "locating" } | { kind: "route"; miles: number } | { kind: "straight"; miles: number } | { kind: "unplaced" };
 type CarPosition = { latitude: number; longitude: number };
 
@@ -64,7 +84,10 @@ function badges(offer: OfferSnapshot) {
  * zoomed out with area names, plus small boxes for distance to A, trip and fare.
  * Hides itself after `displaySeconds` (null: stays until hidden, used for the JOB button).
  */
-export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, showPostcodes = true, compact = false }: { map: maplibregl.Map; showPostcodes?: boolean; compact?: boolean; offer: OfferSnapshot; displaySeconds: number | null; onHide: () => void; car?: CarPosition | null }) {
+export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, showPostcodes = true, compact = false, avoidLanes = false, onNavigate }: { map: maplibregl.Map; showPostcodes?: boolean; compact?: boolean; offer: OfferSnapshot; displaySeconds: number | null; onHide: () => void; car?: CarPosition | null; avoidLanes?: boolean; onNavigate?: (pickup: Destination) => void }) {
+  const basePadding = compact ? COMPACT_PADDING : PADDING;
+  const padding = avoidLanes ? { ...basePadding, top: basePadding.top + 52 } : basePadding;
+  const [lanes, setLanes] = useState<{ state: "checking" | "done" | "failed"; pickup: LaneRoute | null; destination: LaneRoute | null }>({ state: "checking", pickup: null, destination: null });
   const [status, setStatus] = useState<Status>({ kind: "locating" });
   const [tripEstimate, setTripEstimate] = useState<Leg | null>(null);
   const [toAEstimate, setToAEstimate] = useState<Leg | null>(null);
@@ -92,6 +115,7 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
     setOfferPlaceNames(map, true);
     return () => {
       setOfferPlaceNames(map, false);
+      drawLanesRoute(map, null);
       removeRoute(map);
     };
   }, [map]);
@@ -105,6 +129,29 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
     setStatus({ kind: "locating" });
     setTripEstimate(null);
     setToAEstimate(null);
+    setLanes({ state: "checking", pickup: null, destination: null });
+    drawLanesRoute(map, null);
+
+    // Beta: both legs again with our own router, fastest vs avoiding narrow lanes, one after the other
+    // (to go easy on the free road-data service). Each leg shows as soon as it is ready.
+    const checkLanes = async (pickup: ResolvedPoint | null, destination: ResolvedPoint | null, carNow: CarPosition | null) => {
+      let tripLanes: LaneRoute | null = null;
+      let pickupLanes: LaneRoute | null = null;
+      let failed = false;
+      try {
+        if (pickup && destination) {
+          tripLanes = await compareAvoidLanes(pickup, destination, controller.signal);
+          if (controller.signal.aborted) return;
+          if (tripLanes && !tripLanes.same) drawLanesRoute(map, tripLanes.coordinates);
+          setLanes({ state: "checking", pickup: null, destination: tripLanes });
+        }
+      } catch { failed = true; }
+      try {
+        if (pickup && carNow) pickupLanes = await compareAvoidLanes(carNow, pickup, controller.signal);
+      } catch { failed = true; }
+      if (controller.signal.aborted) return;
+      setLanes({ state: failed && !tripLanes && !pickupLanes ? "failed" : "done", pickup: pickupLanes, destination: tripLanes });
+    };
 
     void (async () => {
       const [pickup, destination] = await Promise.all([
@@ -114,6 +161,7 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
       if (controller.signal.aborted) return;
       setPoints({ pickup, destination });
       const carNow = carRef.current;
+      if (avoidLanes) void checkLanes(pickup, destination, carNow);
       if (pickup && carNow && (offer.pickupMinutes === null || offer.pickupMiles === null)) {
         // The phone missed the distance to A: estimate it from the car's GPS position.
         calculateRoute(carNow, { id: `${offer.id}-to-a`, name: "Pickup", context: pickupPostcode ?? "", ...pickup }, controller.signal)
@@ -139,7 +187,7 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
       drawRoute(map, [[pickup.longitude, pickup.latitude], [destination.longitude, destination.latitude]], true);
       const first = { west: bounds.getWest(), east: bounds.getEast(), south: bounds.getSouth(), north: bounds.getNorth() };
       map.stop();
-      map.fitBounds(bounds, { padding: compact ? COMPACT_PADDING : PADDING, maxZoom: 14, bearing: 0, pitch: 0, duration: 300 });
+      map.fitBounds(bounds, { padding, maxZoom: 14, bearing: 0, pitch: 0, duration: 300 });
       try {
         const route = await calculateRoute(pickup, { id: offer.id, name: offer.destination.name ?? "Destination", context: destinationPostcode ?? "", ...destination }, controller.signal);
         if (controller.signal.aborted) return;
@@ -158,7 +206,7 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
       const slackLat = Math.max(0.006, (first.north - first.south) * 0.25);
       if (bounds.getWest() < first.west - slackLon || bounds.getEast() > first.east + slackLon
         || bounds.getSouth() < first.south - slackLat || bounds.getNorth() > first.north + slackLat) {
-        map.fitBounds(bounds, { padding: compact ? COMPACT_PADDING : PADDING, maxZoom: 14, bearing: 0, pitch: 0, duration: 400 });
+        map.fitBounds(bounds, { padding, maxZoom: 14, bearing: 0, pitch: 0, duration: 400 });
       }
     })();
 
@@ -167,12 +215,17 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
       for (const marker of markers) marker.remove();
     };
     // Re-place only when a location changes, e.g. the destination arrives in a later frame.
-  }, [map, offer.id, pickupPostcode, offer.pickup.lat, offer.pickup.lon, destinationPostcode, offer.destination.lat, offer.destination.lon, showPostcodes]);
+  }, [map, offer.id, pickupPostcode, offer.pickup.lat, offer.pickup.lon, destinationPostcode, offer.destination.lat, offer.destination.lon, showPostcodes, avoidLanes]);
 
   const warnings = badges(offer);
   const pickupRead: Leg = { minutes: offer.pickupMinutes, miles: offer.pickupMiles };
   const destinationRead: Leg = { minutes: offer.tripMinutes, miles: offer.tripMiles };
   const roughPoints = points ? ([["A", points.pickup], ["B", points.destination]] as const).filter(([, point]) => point?.precision === "district").map(([letter]) => letter) : [];
+  const pickupShown = resolveLeg(pickupRead, toAEstimate);
+  const destinationShown = resolveLeg(destinationRead, tripEstimate);
+  const lanePickup = lanes.pickup ? avoidLanesLeg(pickupShown, lanes.pickup) : null;
+  const laneDestination = lanes.destination ? avoidLanesLeg(destinationShown, lanes.destination) : null;
+  const pickupPoint = points?.pickup ?? null;
   const approximateNote = roughPoints.length ? `${roughPoints.join(" and ")} approximate (no full postcode on the card)` : null;
 
   return (
@@ -185,10 +238,29 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
       <div className="offer-onmap-boxes">
         <div><small>Pickup</small><b>{legText(pickupRead, toAEstimate)}</b></div>
         <div><small>Destination</small><b>{legText(destinationRead, tripEstimate)}</b></div>
-        <div className="total"><small>Trip</small><b>{totalLegText(resolveLeg(pickupRead, toAEstimate), resolveLeg(destinationRead, tripEstimate))}</b></div>
+        <div className="total"><small>Trip</small><b>{totalLegText(pickupShown, destinationShown)}</b></div>
         <div className="fare"><small>Fare</small><b>{formatPounds(offer.farePence)}</b></div>
         <button type="button" className="offer-onmap-hide" aria-label="Hide offer" onClick={() => onHideRef.current()}>×</button>
       </div>
+      {avoidLanes && (
+        <div className="offer-onmap-lanes" aria-label="Avoiding narrow lanes">
+          <small>Avoid lanes</small>
+          {lanes.state === "failed" ? <span>Not available for this ride</span> : (
+            <>
+              <span>Pickup <b>{lanes.pickup ? laneLegText(pickupShown, lanes.pickup) : lanes.state === "checking" ? "…" : "–"}</b></span>
+              <span>Destination <b>{lanes.destination ? laneLegText(destinationShown, lanes.destination) : lanes.state === "checking" ? "…" : "–"}</b></span>
+              <span>Trip <b>{lanePickup && laneDestination ? totalLegText(lanePickup, laneDestination) : lanes.state === "checking" ? "…" : "–"}</b></span>
+            </>
+          )}
+          {onNavigate && (
+            <button
+              type="button"
+              disabled={!pickupPoint}
+              onClick={() => pickupPoint && onNavigate({ id: `${offer.id}-pickup`, name: pickupPostcode ? `Pickup ${pickupPostcode}` : "Pickup", context: offer.pickup.area ?? "", latitude: pickupPoint.latitude, longitude: pickupPoint.longitude })}
+            >Navigate to A</button>
+          )}
+        </div>
+      )}
       <p className="offer-onmap-note">
         {status.kind === "locating" && "Locating A and B…"}
         {status.kind === "unplaced" && `Could not place ${points?.pickup ? "B" : points?.destination ? "A" : "A or B"}`}

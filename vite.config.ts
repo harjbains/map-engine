@@ -1,8 +1,11 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 
-export default defineConfig(({ mode }) => ({
-  base: "/map-engine/",
+export default defineConfig(({ mode }) => {
+  // BUILD_CHANNEL=beta builds the Beta copy, served from /map-engine/beta/ next to the Current one.
+  const channel = loadEnv(mode, process.cwd(), "").BUILD_CHANNEL === "beta" ? "beta" : "current";
+  return {
+  base: channel === "beta" ? "/map-engine/beta/" : "/map-engine/",
   plugins: [react()],
   // Local preview only: keep the V2 OpenFreeMap provider, but route its
   // requests through Vite because the in-app browser blocks that domain.
@@ -21,5 +24,7 @@ export default defineConfig(({ mode }) => ({
   define: {
     __TOMTOM_API_KEY__: JSON.stringify(loadEnv(mode, process.cwd(), "").TOMTOM_API_KEY ?? ""),
     __STATIC_BUILD__: "true",
+    __BUILD_CHANNEL__: JSON.stringify(channel),
   },
-}));
+};
+});

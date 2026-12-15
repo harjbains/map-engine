@@ -1,4 +1,4 @@
-import { MAP_INTERFACES, type AverageSpeedZoneColor, type InstallPromptEvent, type OfflinePack, type SafetyOverlayToggleKey, type Settings } from "./config";
+import { BUILD_CHANNEL, channelUrl, MAP_INTERFACES, type AverageSpeedZoneColor, type InstallPromptEvent, type OfflinePack, type SafetyOverlayToggleKey, type Settings } from "./config";
 import { AVERAGE_SPEED_ZONE_PALETTES } from "./safety-layers";
 import { streetNameDensityLabel } from "./street-label-engine";
 
@@ -274,6 +274,21 @@ export function SettingsPanel({ settings, offlinePack, packRadius, packProgress,
 
           <section className="settings-group">
             <h3>App</h3>
+            <div className="channel-switch" role="radiogroup" aria-label="App version">
+              {(["current", "beta"] as const).map((channel) => (
+                <button
+                  key={channel}
+                  type="button"
+                  role="radio"
+                  aria-checked={BUILD_CHANNEL === channel}
+                  className={BUILD_CHANNEL === channel ? "selected" : ""}
+                  onClick={() => { if (BUILD_CHANNEL !== channel) window.location.href = channelUrl(channel); }}
+                >
+                  <strong>{channel === "current" ? "Current" : "Beta"}</strong>
+                  <span>{channel === "current" ? "The everyday version" : "New features first (Avoid lanes)"}</span>
+                </button>
+              ))}
+            </div>
             {installPrompt && <button className="secondary-wide" onClick={onInstall}>Install Map Engine</button>}
             <p className="settings-note">Install from your browser for an app-like tablet experience. GPS follow continues offline inside a saved area.</p>
           </section>

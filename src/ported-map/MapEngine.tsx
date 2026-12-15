@@ -17,7 +17,7 @@ import { SettingsPanel } from "./map-engine/SettingsPanel";
 import { V3UberOverlay } from "../map/V3UberOverlay";
 import type { UberDashboard, WeeklySummary } from "../uber/types";
 import type { EarningsTransition } from "../uber/milestones";
-import { DEFAULT_SETTINGS, DEFAULT_START, ROUTE_TIMEOUT_MS, STORAGE_KEYS, normalizeMapInterface, normalizeStreetNameDensity, type ActiveRoute, type Destination, type DestinationFavourites, type InstallPromptEvent, type OfflinePack, type Settings, type VehicleFix } from "./map-engine/config";
+import { DEFAULT_SETTINGS, DEFAULT_START, IS_BETA, ROUTE_TIMEOUT_MS, STORAGE_KEYS, normalizeMapInterface, normalizeStreetNameDensity, type ActiveRoute, type Destination, type DestinationFavourites, type InstallPromptEvent, type OfflinePack, type Settings, type VehicleFix } from "./map-engine/config";
 import { bearingBetween, distanceFromRouteMetres, distanceKm, followZoomTarget, getAreaViewActive, headingDifference, liveRouteProgress, mapCentre, matchesRoadOfTravel, nearestLocality, nearestNamedRoad, positionVehicleMarker, roadFeatureLabel, subscribeAreaView, toggleAreaView, vehicleScreenOffset } from "./map-engine/map-navigation";
 import { applyTrafficSensitivity, collapseAttributionControl, ensureRouteLayers, ensureTrafficLayer, formatMiles, setAreaViewMode, setRouteData, setTrafficVisibility, trafficSensitivityThresholds, waitForMapStyle } from "./map-engine/map-routing-layers";
 import { applyMapTheme, getBrowserThemeColor, ROUTE_THEME_COLORS } from "./map-engine/map-theme";
@@ -1323,6 +1323,15 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     if (latestFixRef.current) recenterToLatestFix();
   }, [recenterToLatestFix]);
 
+  // Beta: Navigate to A on the ride view starts the in-app route to the pickup, avoiding narrow lanes.
+  const navigateToPickup = (pickup: Destination) => {
+    hideOffer();
+    // The route panel highlights, and rerouting follows, the saved profile, so Navigate switches it to Avoid lanes.
+    settingsRef.current.routeProfile = "avoid-lanes";
+    updateSettings({ routeProfile: "avoid-lanes" });
+    void selectDestination(pickup);
+  };
+
   // A new offer (new id) takes over the map; fill-in updates to the same offer just refresh it.
   const latestOfferId = latestOffer?.id ?? null;
   // Warm-up so the first job isn't slower than the rest: open the postcode and routing connections now
@@ -1361,7 +1370,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       {settings.postcodeWatermark && <PostcodeWatermark latitude={fix?.latitude ?? null} longitude={fix?.longitude ?? null} hidden={Boolean(latestOffer && shownOfferId === latestOffer.id)} />}
       <div ref={vehicleElementRef} className="vehicle-map-marker" aria-label="Vehicle position" hidden={!fix} />
       {mapReady && mapRef.current && latestOffer && shownOfferId === latestOffer.id && (
-        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={offerPinned ? null : settings.offerDisplaySeconds} onHide={hideOffer} showPostcodes={settings.offerPinPostcodes} compact={settings.cleanScreen} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} />
+        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={offerPinned ? null : settings.offerDisplaySeconds} onHide={hideOffer} showPostcodes={settings.offerPinPostcodes} compact={settings.cleanScreen} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} avoidLanes={IS_BETA} onNavigate={IS_BETA ? navigateToPickup : undefined} />
       )}
       <MapHeader
         darkMode={settings.darkMode}

@@ -193,3 +193,17 @@ test("totalLegText adds pickup and destination legs", () => {
   assert.equal(totalLegText(resolveLeg({ minutes: null, miles: null }, { minutes: 11, miles: 3 }), resolveLeg({ minutes: 20, miles: 9 }, null)), "≈ 31 min · 12.0 mi");
   assert.equal(totalLegText(resolveLeg({ minutes: null, miles: null }, null), resolveLeg({ minutes: 20, miles: 9 }, null)), "–");
 });
+
+import { avoidLanesLeg, laneLegText, sameRoute } from "../src/offer/offer-metrics.js";
+
+test("avoid-lanes legs scale the card's figures by our router's lane-free penalty", () => {
+  const comparison = { fastMinutes: 10, fastMiles: 5, avoidMinutes: 12, avoidMiles: 5.5, same: false };
+  assert.deepEqual(avoidLanesLeg({ minutes: 20, miles: 9.5, estimated: false }, comparison), { minutes: 24, miles: 10.5, estimated: true });
+  assert.equal(laneLegText({ minutes: 20, miles: 9.5, estimated: false }, comparison), "≈ 24 min · 10.5 mi");
+  // Nothing read from the card: our router's own figures.
+  assert.equal(laneLegText({ minutes: null, miles: null, estimated: false }, comparison), "≈ 12 min · 5.5 mi");
+  assert.equal(laneLegText({ minutes: 20, miles: 9.5, estimated: false }, { ...comparison, same: true }), "same");
+  assert.equal(laneLegText({ minutes: 20, miles: 9.5, estimated: false }, null), "–");
+  assert.equal(sameRoute(5, 5.02, 10, 10), true);
+  assert.equal(sameRoute(5, 5.4, 10, 11), false);
+});
