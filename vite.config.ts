@@ -10,7 +10,18 @@ export default defineConfig(({ mode }) => {
   const siteBase = `/${rawBase.replace(/^\/+|\/+$/g, "")}/`.replace(/^\/\/$/, "/");
   return {
   base: channel === "beta" ? `${siteBase}beta/` : siteBase,
-  plugins: [react()],
+  plugins: [react(), {
+    // The Beta copy gets its own home-screen name and amber-badged icons.
+    name: "channel-icons",
+    transformIndexHtml: { order: "pre" as const, handler(html: string) {
+      if (channel !== "beta") return html;
+      return html
+        .replace('href="/manifest.webmanifest"', 'href="/manifest-beta.webmanifest"')
+        .replace('href="/icon-192.png"', 'href="/beta-icon-192.png"')
+        .replace('href="/apple-touch-icon.png"', 'href="/beta-apple-touch-icon.png"')
+        .replace('content="Map Engine"', 'content="Map Beta"');
+    } },
+  }],
   // Local preview only: keep the V2 OpenFreeMap provider, but route its
   // requests through Vite because the in-app browser blocks that domain.
   optimizeDeps: {

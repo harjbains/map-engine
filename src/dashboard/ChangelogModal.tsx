@@ -13,6 +13,10 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
       </header>
       <div style={{ padding: "10px 0", display: "grid", gap: "10px", color: "#d9f5ff", lineHeight: 1.4 }}>
         <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
+          <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Home-screen icon</h3>
+          <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>Saved to a home screen, Map Engine now shows its arrow icon instead of a plain "M". Beta has its own icon with an amber BETA label and is named "Map Beta".</p>
+        </article>
+        <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Offer timings</h3>
           <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>Each live offer now records how long it took to reach this screen, show the pins and draw the route, so the slowest step can be made faster. Nothing on screen changes.</p>
         </article>
