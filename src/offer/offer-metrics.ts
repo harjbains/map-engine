@@ -33,3 +33,21 @@ export function legText(read: Leg, estimate: Leg | null) {
   const text = formatLeg(minutes, miles);
   return text === "–" ? text : `≈ ${text}`;
 }
+
+type ResolvedLeg = { minutes: number | null; miles: number | null; estimated: boolean };
+
+/** One leg as shown: the phone's reading, with gaps filled from the route estimate. */
+export function resolveLeg(read: Leg, estimate: Leg | null): ResolvedLeg {
+  const minutes = read.minutes ?? (estimate?.minutes == null ? null : Math.max(1, Math.round(estimate.minutes)));
+  const miles = read.miles ?? (estimate?.miles == null ? null : Math.round(estimate.miles * 10) / 10);
+  const estimated = (read.minutes === null && minutes !== null) || (read.miles === null && miles !== null);
+  return { minutes, miles, estimated };
+}
+
+/** Pickup plus destination leg; a part is only totalled when both legs have it. */
+export function totalLegText(pickup: ResolvedLeg, destination: ResolvedLeg) {
+  const minutes = pickup.minutes !== null && destination.minutes !== null ? pickup.minutes + destination.minutes : null;
+  const miles = pickup.miles !== null && destination.miles !== null ? Math.round((pickup.miles + destination.miles) * 10) / 10 : null;
+  const text = formatLeg(minutes, miles);
+  return text !== "–" && (pickup.estimated || destination.estimated) ? `≈ ${text}` : text;
+}

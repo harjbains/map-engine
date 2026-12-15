@@ -185,3 +185,11 @@ test("offerTileUrls covers zoom 10-12 around the car", () => {
   assert.ok(urls.includes("https://t.example/planet/10/505/335.pbf"), "Wolverhampton's zoom-10 tile");
   assert.equal(new Set(urls).size, 27);
 });
+
+import { resolveLeg, totalLegText } from "../src/offer/offer-metrics.js";
+
+test("totalLegText adds pickup and destination legs", () => {
+  assert.equal(totalLegText(resolveLeg({ minutes: 8, miles: 2.3 }, null), resolveLeg({ minutes: 20, miles: 9.1 }, null)), "28 min · 11.4 mi");
+  assert.equal(totalLegText(resolveLeg({ minutes: null, miles: null }, { minutes: 11, miles: 3 }), resolveLeg({ minutes: 20, miles: 9 }, null)), "≈ 31 min · 12.0 mi");
+  assert.equal(totalLegText(resolveLeg({ minutes: null, miles: null }, null), resolveLeg({ minutes: 20, miles: 9 }, null)), "–");
+});

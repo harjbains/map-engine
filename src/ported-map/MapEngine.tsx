@@ -32,7 +32,7 @@ import { clearLandmarkChips, setLandmarkChips } from "./map-engine/landmark-laye
 import type { RouteOptionEntry } from "./lib/route-graph";
 import type { RouteProfile } from "./lib/route-engine-core";
 import { styleJsonUrl } from "./lib/mapbox-client";
-import { ensureOfferPlaceLayer, prefetchOfferTiles, warmOfferServices } from "../offer/offer-warmup";
+import { ensureOfferPlaceLayer, prefetchOfferTiles, setOfferPlaceNames, warmOfferServices } from "../offer/offer-warmup";
 import { OfferOnMap } from "../offer/OfferOnMap.js";
 import type { OfferSnapshot } from "../offer/types.js";
 import { mapResourceUrl } from "./lib/map-resource-url";
@@ -225,7 +225,12 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     const key = `${styleEpochRef.current}:${settingsRef.current.mapInterface}:${settingsRef.current.darkMode ? "night" : "day"}`;
     if (themeKeyRef.current === key) return;
     themeKeyRef.current = key;
+    // A ride on screen has faded roads and recoloured area names: undo that first so the new
+    // theme's own values are what get saved and restored, then apply the ride look again.
+    const rideShown = offerActiveRef.current;
+    if (rideShown) setOfferPlaceNames(map, false);
     applyMapTheme(map, settingsRef.current.darkMode, settingsRef.current.mapInterface);
+    if (rideShown) setOfferPlaceNames(map, true);
   }, []);
 
   const refreshStreetLabels = useCallback((force = false) => {
@@ -1356,7 +1361,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       {settings.postcodeWatermark && <PostcodeWatermark latitude={fix?.latitude ?? null} longitude={fix?.longitude ?? null} hidden={Boolean(latestOffer && shownOfferId === latestOffer.id)} />}
       <div ref={vehicleElementRef} className="vehicle-map-marker" aria-label="Vehicle position" hidden={!fix} />
       {mapReady && mapRef.current && latestOffer && shownOfferId === latestOffer.id && (
-        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={offerPinned ? null : settings.offerDisplaySeconds} onHide={hideOffer} showPostcodes={settings.offerPinPostcodes} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} />
+        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={offerPinned ? null : settings.offerDisplaySeconds} onHide={hideOffer} showPostcodes={settings.offerPinPostcodes} compact={settings.cleanScreen} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} />
       )}
       <MapHeader
         darkMode={settings.darkMode}

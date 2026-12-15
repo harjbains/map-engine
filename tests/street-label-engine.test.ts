@@ -208,3 +208,35 @@ test("street labels stay put when zoom wobbles or tile pieces change (no walking
   const spread = Math.max(...midpoints) - Math.min(...midpoints);
   assert.ok(spread < 0.00005, `label centre moved ${(spread * 69000).toFixed(1)} m`);
 });
+
+test("street labels stay put on a tilted (3D) map as the car moves", () => {
+  const road: [number, number][] = [];
+  for (let i = 0; i <= 200; i += 1) road.push([-2.1 + i * 0.0002, 52.55 + i * 0.00012]);
+  const midpoints: number[] = [];
+  let previous = new Map();
+  for (let step = 0; step < 30; step += 1) {
+    const zoom = 15;
+    const scale = 256 * 2 ** zoom / 360;
+    const cx = -2.085 + step * 0.00004;
+    // Crude perspective: ground further up the screen is squeezed, as with a pitched camera.
+    const project = ([lon, lat]: [number, number]) => {
+      const gx = (lon - cx) * scale;
+      const gy = (lat - 52.552) * scale * 1.64;
+      const depth = 1 + Math.max(-0.6, gy / 900);
+      return { x: 400 + gx / depth, y: 520 - gy / depth };
+    };
+    const segments = [{ name: "Test Road", roadClass: "secondary", coordinates: road }];
+    const result = planForWalkTest({ segments, viewportWidth: 800, viewportHeight: 800, zoom, project, density: 60, currentRoad: null, vehiclePoint: null, activeRoute: null, previousAnchors: previous });
+    previous = result.nextAnchors;
+    const line = result.features[0].geometry.coordinates as [number, number][];
+    const lengths = line.slice(1).map((point, i) => Math.hypot(point[0] - line[i][0], (point[1] - line[i][1]) * 1.64));
+    const total = lengths.reduce((sum, length) => sum + length, 0);
+    let walked = 0;
+    for (let i = 0; i < lengths.length; i += 1) {
+      if (walked + lengths[i] >= total / 2) { midpoints.push(line[i][0] + (line[i + 1][0] - line[i][0]) * ((total / 2 - walked) / lengths[i])); break; }
+      walked += lengths[i];
+    }
+  }
+  const spread = Math.max(...midpoints) - Math.min(...midpoints);
+  assert.ok(spread < 0.00005, `label centre moved ${(spread * 69000).toFixed(1)} m`);
+});
