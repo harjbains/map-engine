@@ -6,12 +6,16 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
       <header>
         <div>
           <small>MAP-ENGINE</small>
-          <h1>v3.8.1 Updates</h1>
+          <h1>v3.9.0 Updates</h1>
           <p>Offers drawn on the main map, reservation &amp; multi-stop warnings</p>
         </div>
         <button type="button" aria-label="Close changelog" onClick={onClose}>×</button>
       </header>
       <div style={{ padding: "10px 0", display: "grid", gap: "10px", color: "#d9f5ff", lineHeight: 1.4 }}>
+        <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
+          <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Navigation starts when you accept (Beta)</h3>
+          <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>When the phone sees you accept a ride, the route to A starts by itself (with a Cancel button for a few seconds). A ride accepted during a trip waits as "Next" and starts when you reach the current drop-off; tap the Next chip to start it early.</p>
+        </article>
         <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>On to B (Beta)</h3>
           <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>After Navigate to A, the route switches to the drop-off (B) by itself once you are within 100 m of A. You can also tap the A pin to switch to B straight away.</p>

@@ -17,6 +17,9 @@ import { SettingsPanel } from "./map-engine/SettingsPanel";
 import { V3UberOverlay } from "../map/V3UberOverlay";
 import type { UberDashboard, WeeklySummary } from "../uber/types";
 import type { EarningsTransition } from "../uber/milestones";
+import { acceptRide, EMPTY_RIDE_PLAN, isPlanStop, loadRidePlan, pickedUp, RIDE_DESTINATION_SUFFIX, rideOnPosition, saveRidePlan, startRideNow, type RideAction, type RidePlan, type RideStops } from "../offer/ride-plan";
+import { offerRideStops } from "../offer/offer-ride-stops";
+import { acceptIsFresh, markAcceptHandled } from "../offer/accept-handled";
 import { DEFAULT_SETTINGS, DEFAULT_START, IS_BETA, ROUTE_TIMEOUT_MS, STORAGE_KEYS, normalizeMapInterface, normalizeStreetNameDensity, type ActiveRoute, type Destination, type DestinationFavourites, type InstallPromptEvent, type OfflinePack, type Settings, type VehicleFix } from "./map-engine/config";
 import { bearingBetween, distanceFromRouteMetres, distanceKm, followZoomTarget, getAreaViewActive, headingDifference, liveRouteProgress, mapCentre, matchesRoadOfTravel, nearestLocality, nearestNamedRoad, positionVehicleMarker, roadFeatureLabel, subscribeAreaView, toggleAreaView, vehicleScreenOffset } from "./map-engine/map-navigation";
 import { applyTrafficSensitivity, collapseAttributionControl, ensureRouteLayers, ensureTrafficLayer, formatMiles, setAreaViewMode, setRouteData, setTrafficVisibility, trafficSensitivityThresholds, waitForMapStyle } from "./map-engine/map-routing-layers";
@@ -38,8 +41,7 @@ import type { OfferSnapshot } from "../offer/types.js";
 import { mapResourceUrl } from "./lib/map-resource-url";
 
 /** Beta: within this distance of A the ride route switches to B. */
-const RIDE_PICKUP_ARRIVAL_METRES = 100;
-const RIDE_DESTINATION_SUFFIX = "-ride-destination";
+
 
 /** A and B pins for the ride route, like the ones on the ride view; tapping A switches the route to B. */
 function rideRoutePin(letter: "A" | "B", onTap?: () => void) {
@@ -133,9 +135,18 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   const [legendOpen, setLegendOpen] = useState(false);
   const [locationState, setLocationState] = useState<"idle" | "requesting" | "active" | "denied" | "unavailable">("idle");
   const [fix, setFix] = useState<VehicleFix | null>(null);
-  /** Beta: a ride being driven via Navigate to A. Arriving at A (or tapping the A pin) routes on to B. */
-  const rideLegRef = useRef<{ pickup: Destination; destination: Destination | null } | null>(null);
-  const goToRideDestinationRef = useRef<() => void>(() => {});
+  /**
+   * Beta: rides being driven (Navigate to A, or started by the phone seeing an accept). Arriving within
+   * 100 m of A (or tapping A / A → B) routes on to B; arriving at B starts the next queued ride.
+   */
+  const ridePlanRef = useRef<RidePlan>(IS_BETA ? loadRidePlan() : { ...EMPTY_RIDE_PLAN });
+  const [ridePlan, setRidePlanState] = useState<RidePlan>(ridePlanRef.current);
+  const rideActionRef = useRef<(action: RideAction | null) => void>(() => {});
+  const setRidePlan = useCallback((plan: RidePlan) => {
+    ridePlanRef.current = plan;
+    setRidePlanState(plan);
+    saveRidePlan(plan);
+  }, []);
   const [currentRoad, setCurrentRoad] = useState<string | null>(null);
   const [currentLocality, setCurrentLocality] = useState<string | null>(null);
   const [speedLimitMph, setSpeedLimitMph] = useState<number | null>(null);
@@ -749,8 +760,10 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     };
     latestFixRef.current = nextFix;
     setFix(nextFix);
-    const rideLeg = rideLegRef.current;
-    if (rideLeg?.destination && distanceKm(nextFix, rideLeg.pickup) * 1000 <= RIDE_PICKUP_ARRIVAL_METRES) goToRideDestinationRef.current();
+    if (ridePlanRef.current.current) {
+      const step = rideOnPosition(ridePlanRef.current, nextFix);
+      if (step.action) { setRidePlan(step.plan); rideActionRef.current(step.action); }
+    }
     locationActiveRef.current = true;
     setLocationState("active");
     setMapMessage(null);
@@ -1047,7 +1060,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   };
 
   const endRoute = () => {
-    rideLegRef.current = null;
+    if (ridePlanRef.current.current || ridePlanRef.current.queue.length) setRidePlan({ ...EMPTY_RIDE_PLAN });
     routeAbortRef.current?.abort();
     routeAbortRef.current = null;
     reroutingRef.current = false;
@@ -1065,7 +1078,8 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   };
 
   const selectDestination = async (destination: Destination) => {
-    if (rideLegRef.current && rideLegRef.current.pickup.id !== destination.id) rideLegRef.current = null;
+    // Choosing somewhere else ends the ride plan.
+    if (ridePlanRef.current.current && !isPlanStop(ridePlanRef.current, destination.id)) setRidePlan({ ...EMPTY_RIDE_PLAN });
     const origin = latestFixRef.current;
     if (!origin) {
       setDestinationSearchError("Start live position before calculating a route.");
@@ -1109,9 +1123,9 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
         : settingsRef.current.mapInterface === "uber"
           ? (settingsRef.current.darkMode ? "#276ef1" : "#000000")
           : "#d9413b";
-      const rideLeg = rideLegRef.current;
-      const ridePin = rideLeg?.pickup.id === destination.id
-        ? rideRoutePin("A", rideLeg.destination ? () => goToRideDestinationRef.current() : undefined)
+      const rideNow = ridePlanRef.current.current;
+      const ridePin = rideNow?.pickup.id === destination.id
+        ? rideRoutePin("A", rideNow.destination ? () => rideActionRef.current(rideStep(pickedUp)) : undefined)
         : destination.id.endsWith(RIDE_DESTINATION_SUFFIX) ? rideRoutePin("B") : null;
       destinationMarkerRef.current = new maplibregl.Marker(ridePin ? { element: ridePin } : { color: pinColor })
         .setLngLat([destination.longitude, destination.latitude])
@@ -1355,25 +1369,67 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     if (latestFixRef.current) recenterToLatestFix();
   }, [recenterToLatestFix]);
 
-  // Beta: Navigate to A on the ride view starts the in-app route to the pickup, avoiding narrow lanes.
-  const navigateToPickup = (pickup: Destination, destination: Destination | null) => {
-    rideLegRef.current = { pickup, destination: destination ? { ...destination, id: `${destination.id}${RIDE_DESTINATION_SUFFIX}` } : null };
-    hideOffer();
-    // The route panel highlights, and rerouting follows, the saved profile, so Navigate switches it to Avoid lanes.
-    settingsRef.current.routeProfile = "avoid-lanes";
-    updateSettings({ routeProfile: "avoid-lanes" });
-    void selectDestination(pickup);
+  /** Applies a ride-plan step (pickedUp, droppedOff, …) and returns its action. */
+  const rideStep = (step: (plan: RidePlan) => { plan: RidePlan; action: RideAction | null }) => {
+    const result = step(ridePlanRef.current);
+    setRidePlan(result.plan);
+    return result.action;
   };
 
-  goToRideDestinationRef.current = () => {
-    const leg = rideLegRef.current;
-    if (!leg?.destination) return;
-    rideLegRef.current = null;
-    void selectDestination(leg.destination).then(() => {
-      setMapMessage("At A: now heading to B.");
-      window.setTimeout(() => setMapMessage(null), 4_000);
-    });
+  const flashMessage = (text: string, ms = 4_000) => {
+    setMapMessage(text);
+    window.setTimeout(() => setMapMessage((current) => (current === text ? null : current)), ms);
   };
+
+  rideActionRef.current = (action) => {
+    if (!action) return;
+    if (action.type === "toA") {
+      // The route panel highlights, and rerouting follows, the saved profile, so rides switch it to Avoid lanes.
+      settingsRef.current.routeProfile = "avoid-lanes";
+      updateSettings({ routeProfile: "avoid-lanes" });
+      void selectDestination(action.stops.pickup);
+    } else if (action.type === "toB") {
+      void selectDestination(action.destination).then(() => flashMessage("At A: now heading to B."));
+    } else {
+      flashMessage("Ride finished.");
+    }
+  };
+
+  // Beta: Navigate to A on the ride view starts that ride now.
+  const navigateToPickup = (stops: RideStops) => {
+    hideOffer();
+    rideActionRef.current(rideStep((plan) => startRideNow(plan, stops)));
+  };
+
+  // Beta: the phone saw a ride accepted. Start it, or queue it behind the ride under way.
+  const [acceptNote, setAcceptNote] = useState<string | null>(null);
+  const latestAcceptedAt = latestOffer?.acceptedAt ?? null;
+  useEffect(() => {
+    if (!IS_BETA || !latestOffer || !latestAcceptedAt) return;
+    if (!acceptIsFresh(latestOffer.id, latestAcceptedAt)) return;
+    markAcceptHandled(latestOffer.id);
+    const offer = latestOffer;
+    const controller = new AbortController();
+    void offerRideStops(offer, controller.signal).then((stops) => {
+      if (!stops || controller.signal.aborted) return;
+      const result = acceptRide(ridePlanRef.current, stops, offer.duringTrip ?? false);
+      setRidePlan(result.plan);
+      if (result.action) {
+        hideOffer();
+        rideActionRef.current(result.action);
+        setAcceptNote("Accepted: navigating to A");
+      } else {
+        flashMessage("Accepted: queued after this drop-off.");
+      }
+    });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestOffer?.id, latestAcceptedAt]);
+  useEffect(() => {
+    if (!acceptNote) return;
+    const timer = window.setTimeout(() => setAcceptNote(null), 8_000);
+    return () => window.clearTimeout(timer);
+  }, [acceptNote]);
 
   // A new offer (new id) takes over the map; fill-in updates to the same offer just refresh it.
   const latestOfferId = latestOffer?.id ?? null;
@@ -1506,6 +1562,22 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       )}
 
       {mapMessage && <div className="map-alert" role="status">{mapMessage}</div>}
+      {IS_BETA && acceptNote && (
+        <div className="ride-accept-note" role="status">
+          <span>{acceptNote}</span>
+          <button type="button" onClick={() => { setAcceptNote(null); endRoute(); }}>Cancel</button>
+        </div>
+      )}
+      {IS_BETA && ridePlan.queue.length > 0 && (
+        <button
+          type="button"
+          className="ride-next-chip"
+          onClick={() => { const next = ridePlan.queue[0]; rideActionRef.current(rideStep((plan) => startRideNow(plan, next))); }}
+          title="Start the next ride now"
+        >
+          Next: {ridePlan.queue[0].pickup.name}{ridePlan.queue.length > 1 ? ` (+${ridePlan.queue.length - 1})` : ""} ▸
+        </button>
+      )}
 
       {pickupNotice && <div className="pickup-notice" role="status">{pickupNotice}</div>}
 
@@ -1571,8 +1643,8 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
           {activeRoute && (
             <div className="journey-destination" title={`${activeRoute.destination.name}${activeRoute.destination.context ? `, ${activeRoute.destination.context}` : ""}`}>
               <b>TO</b><span>{activeRoute.destination.name}{activeRoute.destination.context ? `, ${activeRoute.destination.context}` : ""}</span>
-              {rideLegRef.current?.destination && rideLegRef.current.pickup.id === activeRoute.destination.id && (
-                <button type="button" className="ride-on-to-b" onClick={() => goToRideDestinationRef.current()} aria-label="Picked up: route on to B">A → B</button>
+              {ridePlan.current?.destination && ridePlan.phase === "toA" && ridePlan.current.pickup.id === activeRoute.destination.id && (
+                <button type="button" className="ride-on-to-b" onClick={() => rideActionRef.current(rideStep(pickedUp))} aria-label="Picked up: route on to B">A → B</button>
               )}
             </div>
           )}

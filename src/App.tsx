@@ -124,6 +124,10 @@ export default function App() {
       next += 1;
       setDemoOffer({ ...base, id: `${base.id}-${Date.now()}` });
     };
+    // Test the Beta auto-navigation: marks the demo offer as accepted, as the phone would.
+    (window as any).acceptOfferPreview = (duringTrip = false) => {
+      setDemoOffer((current) => (current ? { ...current, acceptedAt: new Date().toISOString(), duringTrip } : current));
+    };
   }, []);
 
   // Live offers sent by the UberIntel phone are drawn on the map automatically while signed in.

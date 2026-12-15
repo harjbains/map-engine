@@ -179,7 +179,7 @@ export const STORAGE_KEYS = {
   locationGranted: "map-engine-location-granted-v1",
 } as const;
 
-export const APP_VERSION = "v3.8.1";
+export const APP_VERSION = "v3.9.0";
 /** Which copy of the site this is: Current at /map-engine/, Beta (new features first) at /map-engine/beta/. */
 export const BUILD_CHANNEL: "current" | "beta" = typeof __BUILD_CHANNEL__ !== "undefined" && __BUILD_CHANNEL__ === "beta" ? "beta" : "current";
 export const IS_BETA = BUILD_CHANNEL === "beta";

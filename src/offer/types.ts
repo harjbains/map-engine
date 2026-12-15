@@ -39,6 +39,10 @@ export type OfferSnapshot = {
   isMultiStop?: boolean;
   /** Extra stops, when the card says how many. */
   stopCount?: number | null;
+  /** When the phone saw this ride accepted (Beta starts navigation from it). */
+  acceptedAt?: string | null;
+  /** The phone saw this offer while already on a trip (Beta queues it after the current drop-off). */
+  duringTrip?: boolean;
   /** True for offers from UberIntel's dummy generator. */
   isDummy?: boolean;
   pickup: OfferLocation;
