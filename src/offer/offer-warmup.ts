@@ -1,4 +1,5 @@
 import type maplibregl from "maplibre-gl";
+import { SMART_ROAD_NAME_LAYER } from "../ported-map/map-engine/street-label-engine.ts";
 
 /**
  * Cold-start helpers for the live offer view. The first offer of a session used to wait for
@@ -29,8 +30,9 @@ export function ensureOfferPlaceLayer(map: maplibregl.Map) {
     filter: ["in", ["get", "class"], ["literal", OFFER_PLACE_CLASSES]],
     layout: {
       "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]],
-      "text-font": ["Noto Sans Regular"],
-      "text-size": ["interpolate", ["linear"], ["zoom"], 9, 9.5, 12, 10.5, 15, 12],
+      // Bold and a size up from the base village names so they read at a glance on the ride map.
+      "text-font": ["Noto Sans Bold"],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 9, 11, 12, 13, 15, 14.5],
       "text-letter-spacing": 0.03,
       "text-padding": 4,
       "text-ignore-placement": true,
@@ -39,17 +41,80 @@ export function ensureOfferPlaceLayer(map: maplibregl.Map) {
   }, "place-village");
 }
 
-/** Shows or hides the offer place names, in the current theme's village colours. */
-export function setOfferPlaceNames(map: maplibregl.Map, visible: boolean) {
-  ensureOfferPlaceLayer(map);
-  if (!map.getLayer(OFFER_PLACE_LAYER)) return;
-  if (visible && map.getLayer("place-village")) {
-    for (const name of ["text-color", "text-halo-color", "text-halo-width"] as const) {
-      const value = map.getPaintProperty("place-village", name);
-      if (value !== undefined) map.setPaintProperty(OFFER_PLACE_LAYER, name, value);
-    }
+type SavedPaint = [layer: string, property: string, value: unknown];
+
+/**
+ * Night ride map: minor roads, paths, buildings and street names fade right back, and every
+ * area name turns bright with a dark halo, so the names stand out from the road network.
+ * All paint changes, so they are instant.
+ */
+const NIGHT_RIDE_PAINTS: SavedPaint[] = [
+  ["road-local", "line-opacity", 0.16],
+  ["road-local-casing", "line-opacity", 0.1],
+  ["path", "line-opacity", 0],
+  ["building-flat", "fill-opacity", 0],
+  ["road-name", "text-opacity", 0],
+  [SMART_ROAD_NAME_LAYER, "text-opacity", 0],
+  ["road-b", "line-opacity", 0.55],
+  ["road-b-casing", "line-opacity", 0.55],
+  ...(["place-city", "place-town", "place-village"] as const).flatMap((layer): SavedPaint[] => [
+    [layer, "text-color", "#f4f8fa"],
+    [layer, "text-halo-color", "#000000"],
+    [layer, "text-halo-width", 2.4],
+  ]),
+  [OFFER_PLACE_LAYER, "text-color", "#e3edf1"],
+  [OFFER_PLACE_LAYER, "text-halo-color", "#000000"],
+  [OFFER_PLACE_LAYER, "text-halo-width", 2.2],
+];
+
+const savedPaints = new WeakMap<maplibregl.Map, SavedPaint[]>();
+const rideViewDark = new WeakMap<maplibregl.Map, boolean>();
+
+function restorePaints(map: maplibregl.Map) {
+  const saved = savedPaints.get(map);
+  savedPaints.delete(map);
+  if (!saved) return;
+  for (const [layer, property, value] of saved) if (map.getLayer(layer)) map.setPaintProperty(layer, property, value as never);
+}
+
+function applyPaints(map: maplibregl.Map, paints: SavedPaint[]) {
+  const saved: SavedPaint[] = [];
+  for (const [layer, property, value] of paints) {
+    if (!map.getLayer(layer)) continue;
+    saved.push([layer, property, map.getPaintProperty(layer, property)]);
+    map.setPaintProperty(layer, property, value as never);
   }
-  map.setPaintProperty(OFFER_PLACE_LAYER, "text-opacity", visible ? 0.9 : 0);
+  savedPaints.set(map, saved);
+}
+
+/**
+ * Shows or hides the ride map look: the offer place names in the theme's village colours, and at
+ * night the faded minor roads and bright area names. Hiding puts the theme's own paints back.
+ */
+export function setOfferRideView(map: maplibregl.Map, visible: boolean, dark = false) {
+  ensureOfferPlaceLayer(map);
+  restorePaints(map);
+  rideViewDark.delete(map);
+  if (!map.getLayer(OFFER_PLACE_LAYER)) return;
+  if (visible) {
+    if (map.getLayer("place-village")) {
+      for (const name of ["text-color", "text-halo-color", "text-halo-width"] as const) {
+        const value = map.getPaintProperty("place-village", name);
+        if (value !== undefined) map.setPaintProperty(OFFER_PLACE_LAYER, name, value);
+      }
+    }
+    if (dark) applyPaints(map, NIGHT_RIDE_PAINTS);
+    rideViewDark.set(map, dark);
+  }
+  map.setPaintProperty(OFFER_PLACE_LAYER, "text-opacity", visible ? 0.95 : 0);
+}
+
+/** Call after the map theme is re-applied: the theme has just rewritten the paints, so take them as the new originals and fade again. */
+export function reapplyOfferRideView(map: maplibregl.Map) {
+  const dark = rideViewDark.get(map);
+  if (dark === undefined) return;
+  savedPaints.delete(map);
+  setOfferRideView(map, true, dark);
 }
 
 const POSTCODES_IO_PING = "https://api.postcodes.io/outcodes/WV1";

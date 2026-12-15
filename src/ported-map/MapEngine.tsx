@@ -32,7 +32,7 @@ import { clearLandmarkChips, setLandmarkChips } from "./map-engine/landmark-laye
 import type { RouteOptionEntry } from "./lib/route-graph";
 import type { RouteProfile } from "./lib/route-engine-core";
 import { styleJsonUrl } from "./lib/mapbox-client";
-import { ensureOfferPlaceLayer, prefetchOfferTiles, warmOfferServices } from "../offer/offer-warmup";
+import { ensureOfferPlaceLayer, prefetchOfferTiles, reapplyOfferRideView, warmOfferServices } from "../offer/offer-warmup";
 import { OfferOnMap } from "../offer/OfferOnMap.js";
 import type { OfferSnapshot } from "../offer/types.js";
 import { mapResourceUrl } from "./lib/map-resource-url";
@@ -226,6 +226,8 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     if (themeKeyRef.current === key) return;
     themeKeyRef.current = key;
     applyMapTheme(map, settingsRef.current.darkMode, settingsRef.current.mapInterface);
+    // A ride on the map keeps its own look (faded minor roads at night) over the new theme.
+    reapplyOfferRideView(map);
   }, []);
 
   const refreshStreetLabels = useCallback((force = false) => {
@@ -1356,7 +1358,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       {settings.postcodeWatermark && <PostcodeWatermark latitude={fix?.latitude ?? null} longitude={fix?.longitude ?? null} hidden={Boolean(latestOffer && shownOfferId === latestOffer.id)} />}
       <div ref={vehicleElementRef} className="vehicle-map-marker" aria-label="Vehicle position" hidden={!fix} />
       {mapReady && mapRef.current && latestOffer && shownOfferId === latestOffer.id && (
-        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={offerPinned ? null : settings.offerDisplaySeconds} onHide={hideOffer} showPostcodes={settings.offerPinPostcodes} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} />
+        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={offerPinned ? null : settings.offerDisplaySeconds} onHide={hideOffer} showPostcodes={settings.offerPinPostcodes} darkMode={settings.darkMode} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} />
       )}
       <MapHeader
         darkMode={settings.darkMode}

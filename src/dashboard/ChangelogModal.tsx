@@ -6,12 +6,16 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
       <header>
         <div>
           <small>MAP-ENGINE</small>
-          <h1>v3.7.2 Updates</h1>
+          <h1>v3.7.3 Updates</h1>
           <p>Offers drawn on the main map, reservation &amp; multi-stop warnings</p>
         </div>
         <button type="button" aria-label="Close changelog" onClick={onClose}>×</button>
       </header>
       <div style={{ padding: "10px 0", display: "grid", gap: "10px", color: "#d9f5ff", lineHeight: 1.4 }}>
+        <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
+          <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Clearer Ride Map</h3>
+          <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>At night the ride map fades the minor roads, paths, buildings and street names, and shows every area name bright with a dark outline. Area names are bigger and bold in both views. The trip boxes sit at the very top on the clean screen and the map zooms in closer to A and B. The boxes now read Pickup (time and miles to A), Destination (A to B) and Trip (the two added up), then the fare.</p>
+        </article>
         <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Clean Screen</h3>
           <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>While a ride is on the map, every other button hides so the map gets the full screen. Press the small Ride details button to show the last ride, and press it again to go back to the normal map with all buttons. Switch it off in Settings → Live offers.</p>

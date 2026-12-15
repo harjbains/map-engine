@@ -24,12 +24,33 @@ export function formatLeg(minutes: number | null, miles: number | null) {
 
 export type Leg = { minutes: number | null; miles: number | null };
 
-/** The phone's reading wins; a missing part is filled from our own route estimate, marked with ≈. */
-export function legText(read: Leg, estimate: Leg | null) {
-  if (read.minutes !== null && read.miles !== null) return formatLeg(read.minutes, read.miles);
-  if (!estimate) return formatLeg(read.minutes, read.miles);
+type ResolvedLeg = Leg & { estimated: boolean };
+
+/** The phone's reading wins; a missing part is filled from our own route estimate. */
+function resolveLeg(read: Leg, estimate: Leg | null): ResolvedLeg {
+  if ((read.minutes !== null && read.miles !== null) || !estimate) return { ...read, estimated: false };
   const minutes = read.minutes ?? (estimate.minutes === null ? null : Math.max(1, Math.round(estimate.minutes)));
   const miles = read.miles ?? (estimate.miles === null ? null : Math.round(estimate.miles * 10) / 10);
-  const text = formatLeg(minutes, miles);
-  return text === "–" ? text : `≈ ${text}`;
+  return { minutes, miles, estimated: minutes !== read.minutes || miles !== read.miles };
+}
+
+function resolvedText(leg: ResolvedLeg) {
+  const text = formatLeg(leg.minutes, leg.miles);
+  return leg.estimated && text !== "–" ? `≈ ${text}` : text;
+}
+
+/** The phone's reading wins; a missing part is filled from our own route estimate, marked with ≈. */
+export function legText(read: Leg, estimate: Leg | null) {
+  return resolvedText(resolveLeg(read, estimate));
+}
+
+/** Pickup leg + destination leg, added up; a part missing from either leg is left out. Marked ≈ when any part was estimated. */
+export function totalLegText(pickup: { read: Leg; estimate: Leg | null }, destination: { read: Leg; estimate: Leg | null }) {
+  const a = resolveLeg(pickup.read, pickup.estimate);
+  const b = resolveLeg(destination.read, destination.estimate);
+  return resolvedText({
+    minutes: a.minutes === null || b.minutes === null ? null : a.minutes + b.minutes,
+    miles: a.miles === null || b.miles === null ? null : Math.round((a.miles + b.miles) * 10) / 10,
+    estimated: a.estimated || b.estimated,
+  });
 }

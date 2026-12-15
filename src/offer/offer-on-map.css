@@ -1,6 +1,8 @@
 /* Live offer drawn on the main map: small boxes over the map, readable at a glance by the driver. */
 .offer-onmap{position:absolute;z-index:20;top:84px;left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:6px;pointer-events:none;width:max-content;max-width:calc(100% - 140px)}
 .offer-onmap>*{pointer-events:auto}
+/* Clean screen: no top bar, so the boxes sit right at the top edge and the map gets the space below. */
+.drive-shell.clean-screen .offer-onmap{top:10px}
 .offer-onmap-warnings{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .offer-onmap-warnings strong{padding:6px 14px;border:2px solid #fff;border-radius:10px;background:#e11d48;color:#fff;font:900 clamp(18px,2vw,24px) system-ui;letter-spacing:.06em;box-shadow:0 4px 18px #0008;animation:offer-warn 1s ease-in-out 3}
 @keyframes offer-warn{50%{background:#f59e0b}}
