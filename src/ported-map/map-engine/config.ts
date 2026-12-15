@@ -179,7 +179,7 @@ export const STORAGE_KEYS = {
   locationGranted: "map-engine-location-granted-v1",
 } as const;
 
-export const APP_VERSION = "v3.9.1";
+export const APP_VERSION = "v3.9.2";
 /** Which copy of the site this is: Current at the site base (/ on Cloudflare, /map-engine/ on GitHub Pages), Beta at <base>beta/. */
 export const BUILD_CHANNEL: "current" | "beta" = typeof __BUILD_CHANNEL__ !== "undefined" && __BUILD_CHANNEL__ === "beta" ? "beta" : "current";
 export const IS_BETA = BUILD_CHANNEL === "beta";
