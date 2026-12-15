@@ -1,0 +1,12 @@
+// Cloudflare Workers static-assets hosting for map-engine.
+// Build command: bash scripts/build-cloudflare.sh   Deploy command: npx wrangler deploy
+// Current is served at /, Beta at /beta/. public/_headers is applied to every response.
+{
+  "name": "mapengine",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  }
+}
