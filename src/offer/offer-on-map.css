@@ -42,3 +42,4 @@
 .offer-onmap-lanes b{color:#fff3dc;font-weight:800;white-space:nowrap}
 .offer-onmap-lanes button{margin-left:auto;min-height:36px;padding:0 14px;border:0;border-radius:9px;background:#f5a524;color:#1d1300;font:800 13px system-ui;cursor:pointer}
 .offer-onmap-lanes button:disabled{opacity:.4;cursor:default}
+.journey-destination .ride-on-to-b{margin-left:auto;flex:0 0 auto;min-height:30px;padding:0 12px;border:0;border-radius:8px;background:#e5484d;color:#fff;font:800 13px system-ui;cursor:pointer}
