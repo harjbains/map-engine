@@ -2,7 +2,7 @@ const scopeUrl = new URL(self.registration.scope);
 const scopePath = scopeUrl.pathname === "/" ? "" : scopeUrl.pathname.replace(/\/$/, "");
 // The Beta copy (/map-engine/beta/) keeps its own shell cache so the two copies never delete each other's.
 const SHELL_PREFIX = scopePath.endsWith("/beta") ? "map-engine-beta-shell-" : "map-engine-shell-";
-const SHELL_CACHE = `${SHELL_PREFIX}v3-8-1`;
+const SHELL_CACHE = `${SHELL_PREFIX}v3-9-0`;
 const MAP_CACHE = "map-engine-map-v1";
 
 const SHELL = [

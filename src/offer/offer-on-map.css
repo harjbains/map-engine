@@ -43,3 +43,7 @@
 .offer-onmap-lanes button{margin-left:auto;min-height:36px;padding:0 14px;border:0;border-radius:9px;background:#f5a524;color:#1d1300;font:800 13px system-ui;cursor:pointer}
 .offer-onmap-lanes button:disabled{opacity:.4;cursor:default}
 .journey-destination .ride-on-to-b{margin-left:auto;flex:0 0 auto;min-height:30px;padding:0 12px;border:0;border-radius:8px;background:#e5484d;color:#fff;font:800 13px system-ui;cursor:pointer}
+.ride-accept-note{position:absolute;z-index:30;top:84px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:12px;background:#0c3b2a;border:1px solid #35f1bd;color:#e9fff7;font:800 15px system-ui;box-shadow:0 6px 24px #0007}
+.ride-accept-note button{min-height:36px;padding:0 14px;border:0;border-radius:9px;background:#e5484d;color:#fff;font:800 14px system-ui;cursor:pointer}
+.ride-next-chip{position:absolute;z-index:19;top:136px;left:50%;transform:translateX(-50%);min-height:36px;padding:0 16px;border:1px solid #f5a524;border-radius:18px;background:rgba(29,19,0,.9);color:#ffe2ad;font:800 14px system-ui;cursor:pointer;box-shadow:0 4px 16px #0006}
+.drive-shell.clean-screen .ride-next-chip{display:none}
