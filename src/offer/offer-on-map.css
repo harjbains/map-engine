@@ -9,6 +9,8 @@
 .offer-onmap-boxes small{color:#8cd9ff;font:800 11px system-ui;letter-spacing:.08em;text-transform:uppercase}
 .offer-onmap-boxes b{font:800 clamp(18px,1.9vw,22px) system-ui;white-space:nowrap}
 /* Fare stays small and muted: passengers can see the screen. */
+.offer-onmap-boxes .total small{color:#35f1bd}
+.offer-onmap-boxes .total b{color:#ffffff}
 .offer-onmap-boxes .fare small{color:#5f8597}
 .offer-onmap-boxes .fare b{color:#7fa5b6;font-size:14px;font-weight:700;align-self:center}
 .offer-onmap-hide{min-width:44px;border:1px solid #2a6a88;border-radius:8px;background:#0b2a3b;color:#e0f6ff;font-size:26px;line-height:1;cursor:pointer}
@@ -33,3 +35,5 @@
 .zoom-controls button.offer-last-job.ride-details,.drive-shell .zoom-controls button.offer-last-job.ride-details{align-self:center;width:auto!important;min-width:132px;height:40px!important;padding:0 16px!important;border-radius:20px!important;font-size:14px!important;font-weight:700!important;letter-spacing:.04em;text-transform:none;background:#04121bb3!important;color:#d9f2ff!important;border:1.5px solid #35f1bd99!important;box-shadow:0 2px 8px #0006}
 .drive-shell .zoom-controls button.offer-last-job.ride-details[aria-pressed="true"]{background:#0b3a2ecc!important;color:#bff7e6!important;border-color:#35f1bd!important;outline:none}
 .zoom-controls button.offer-last-job{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.drive-shell.clean-screen .offer-onmap{top:10px}
+.drive-shell.clean-screen .map-alert{display:none}

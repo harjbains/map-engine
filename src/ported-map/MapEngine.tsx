@@ -1356,7 +1356,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       {settings.postcodeWatermark && <PostcodeWatermark latitude={fix?.latitude ?? null} longitude={fix?.longitude ?? null} hidden={Boolean(latestOffer && shownOfferId === latestOffer.id)} />}
       <div ref={vehicleElementRef} className="vehicle-map-marker" aria-label="Vehicle position" hidden={!fix} />
       {mapReady && mapRef.current && latestOffer && shownOfferId === latestOffer.id && (
-        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={offerPinned ? null : settings.offerDisplaySeconds} onHide={hideOffer} showPostcodes={settings.offerPinPostcodes} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} />
+        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={offerPinned ? null : settings.offerDisplaySeconds} onHide={hideOffer} showPostcodes={settings.offerPinPostcodes} compact={settings.cleanScreen} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} />
       )}
       <MapHeader
         darkMode={settings.darkMode}

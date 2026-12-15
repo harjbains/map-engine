@@ -29,8 +29,8 @@ export function ensureOfferPlaceLayer(map: maplibregl.Map) {
     filter: ["in", ["get", "class"], ["literal", OFFER_PLACE_CLASSES]],
     layout: {
       "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]],
-      "text-font": ["Noto Sans Regular"],
-      "text-size": ["interpolate", ["linear"], ["zoom"], 9, 9.5, 12, 10.5, 15, 12],
+      "text-font": ["Noto Sans Bold"],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 9, 12.5, 12, 14, 15, 16],
       "text-letter-spacing": 0.03,
       "text-padding": 4,
       "text-ignore-placement": true,
@@ -39,17 +39,52 @@ export function ensureOfferPlaceLayer(map: maplibregl.Map) {
   }, "place-village");
 }
 
-/** Shows or hides the offer place names, in the current theme's village colours. */
+/** Minor roads and street names are faded while a ride is shown, so area names stand out (day and night). */
+const FADED_LAYERS: [string, "line-opacity" | "text-opacity", number][] = [
+  ["road-local", "line-opacity", 0.25],
+  ["road-local-casing", "line-opacity", 0.15],
+  ["road-name-smart", "text-opacity", 0],
+];
+const savedPaint = new WeakMap<maplibregl.Map, Map<string, unknown>>();
+
+function isLightColour(value: unknown) {
+  if (typeof value !== "string") return false;
+  const hex = value.trim().match(/^#([0-9a-f]{6})/i)?.[1];
+  if (!hex) return false;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150;
+}
+
+/**
+ * Shows or hides the offer place names in the current theme's colours (bolder and with a heavier
+ * halo at night), and fades minor roads and street names while a ride is shown. All paint changes,
+ * so it is instant.
+ */
 export function setOfferPlaceNames(map: maplibregl.Map, visible: boolean) {
   ensureOfferPlaceLayer(map);
   if (!map.getLayer(OFFER_PLACE_LAYER)) return;
   if (visible && map.getLayer("place-village")) {
-    for (const name of ["text-color", "text-halo-color", "text-halo-width"] as const) {
-      const value = map.getPaintProperty("place-village", name);
-      if (value !== undefined) map.setPaintProperty(OFFER_PLACE_LAYER, name, value);
+    const colour = map.getPaintProperty("place-village", "text-color");
+    const night = isLightColour(colour);
+    map.setPaintProperty(OFFER_PLACE_LAYER, "text-color", night ? "#f1f7fa" : (colour as string | undefined) ?? "#2c302e");
+    map.setPaintProperty(OFFER_PLACE_LAYER, "text-halo-color", night ? "#05090b" : ((map.getPaintProperty("place-village", "text-halo-color") as string | undefined) ?? "#f1efe8"));
+    map.setPaintProperty(OFFER_PLACE_LAYER, "text-halo-width", night ? 2.4 : 1.8);
+  }
+  map.setPaintProperty(OFFER_PLACE_LAYER, "text-opacity", visible ? 1 : 0);
+
+  let saved = savedPaint.get(map);
+  if (!saved) { saved = new Map(); savedPaint.set(map, saved); }
+  for (const [layer, property, faded] of FADED_LAYERS) {
+    if (!map.getLayer(layer)) continue;
+    const key = `${layer}|${property}`;
+    if (visible) {
+      if (!saved.has(key)) saved.set(key, map.getPaintProperty(layer, property));
+      map.setPaintProperty(layer, property, faded);
+    } else if (saved.has(key)) {
+      map.setPaintProperty(layer, property, saved.get(key) as never);
+      saved.delete(key);
     }
   }
-  map.setPaintProperty(OFFER_PLACE_LAYER, "text-opacity", visible ? 0.9 : 0);
 }
 
 const POSTCODES_IO_PING = "https://api.postcodes.io/outcodes/WV1";
