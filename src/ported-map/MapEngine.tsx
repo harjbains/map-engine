@@ -37,6 +37,27 @@ import { OfferOnMap } from "../offer/OfferOnMap.js";
 import type { OfferSnapshot } from "../offer/types.js";
 import { mapResourceUrl } from "./lib/map-resource-url";
 
+/** Beta: within this distance of A the ride route switches to B. */
+const RIDE_PICKUP_ARRIVAL_METRES = 100;
+const RIDE_DESTINATION_SUFFIX = "-ride-destination";
+
+/** A and B pins for the ride route, like the ones on the ride view; tapping A switches the route to B. */
+function rideRoutePin(letter: "A" | "B", onTap?: () => void) {
+  const element = document.createElement("div");
+  element.className = `offer-pin ${letter === "A" ? "pickup" : "destination"}`;
+  element.textContent = letter;
+  if (onTap) {
+    const hint = document.createElement("span");
+    hint.className = "offer-pin-postcode";
+    hint.textContent = "Tap for B";
+    element.append(hint);
+    element.style.cursor = "pointer";
+    element.title = "Route on to B";
+    element.addEventListener("click", (event) => { event.stopPropagation(); onTap(); });
+  }
+  return element;
+}
+
 const ROUTE_PROFILE_LABELS: Record<RouteProfile, string> = { fast: "Fast", short: "Short", "avoid-lanes": "Avoid lanes" };
 const ROAD_LAYERS = ["road-motorway", "road-a", "road-b", "road-local"];
 const MAX_ACCEPTED_ACCURACY_METRES = 160;
@@ -112,6 +133,9 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   const [legendOpen, setLegendOpen] = useState(false);
   const [locationState, setLocationState] = useState<"idle" | "requesting" | "active" | "denied" | "unavailable">("idle");
   const [fix, setFix] = useState<VehicleFix | null>(null);
+  /** Beta: a ride being driven via Navigate to A. Arriving at A (or tapping the A pin) routes on to B. */
+  const rideLegRef = useRef<{ pickup: Destination; destination: Destination | null } | null>(null);
+  const goToRideDestinationRef = useRef<() => void>(() => {});
   const [currentRoad, setCurrentRoad] = useState<string | null>(null);
   const [currentLocality, setCurrentLocality] = useState<string | null>(null);
   const [speedLimitMph, setSpeedLimitMph] = useState<number | null>(null);
@@ -725,6 +749,8 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     };
     latestFixRef.current = nextFix;
     setFix(nextFix);
+    const rideLeg = rideLegRef.current;
+    if (rideLeg?.destination && distanceKm(nextFix, rideLeg.pickup) * 1000 <= RIDE_PICKUP_ARRIVAL_METRES) goToRideDestinationRef.current();
     locationActiveRef.current = true;
     setLocationState("active");
     setMapMessage(null);
@@ -1021,6 +1047,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   };
 
   const endRoute = () => {
+    rideLegRef.current = null;
     routeAbortRef.current?.abort();
     routeAbortRef.current = null;
     reroutingRef.current = false;
@@ -1038,6 +1065,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   };
 
   const selectDestination = async (destination: Destination) => {
+    if (rideLegRef.current && rideLegRef.current.pickup.id !== destination.id) rideLegRef.current = null;
     const origin = latestFixRef.current;
     if (!origin) {
       setDestinationSearchError("Start live position before calculating a route.");
@@ -1081,7 +1109,11 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
         : settingsRef.current.mapInterface === "uber"
           ? (settingsRef.current.darkMode ? "#276ef1" : "#000000")
           : "#d9413b";
-      destinationMarkerRef.current = new maplibregl.Marker({ color: pinColor })
+      const rideLeg = rideLegRef.current;
+      const ridePin = rideLeg?.pickup.id === destination.id
+        ? rideRoutePin("A", rideLeg.destination ? () => goToRideDestinationRef.current() : undefined)
+        : destination.id.endsWith(RIDE_DESTINATION_SUFFIX) ? rideRoutePin("B") : null;
+      destinationMarkerRef.current = new maplibregl.Marker(ridePin ? { element: ridePin } : { color: pinColor })
         .setLngLat([destination.longitude, destination.latitude])
         .addTo(map);
       setActiveRoute({ ...route, destination });
@@ -1324,12 +1356,23 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
   }, [recenterToLatestFix]);
 
   // Beta: Navigate to A on the ride view starts the in-app route to the pickup, avoiding narrow lanes.
-  const navigateToPickup = (pickup: Destination) => {
+  const navigateToPickup = (pickup: Destination, destination: Destination | null) => {
+    rideLegRef.current = { pickup, destination: destination ? { ...destination, id: `${destination.id}${RIDE_DESTINATION_SUFFIX}` } : null };
     hideOffer();
     // The route panel highlights, and rerouting follows, the saved profile, so Navigate switches it to Avoid lanes.
     settingsRef.current.routeProfile = "avoid-lanes";
     updateSettings({ routeProfile: "avoid-lanes" });
     void selectDestination(pickup);
+  };
+
+  goToRideDestinationRef.current = () => {
+    const leg = rideLegRef.current;
+    if (!leg?.destination) return;
+    rideLegRef.current = null;
+    void selectDestination(leg.destination).then(() => {
+      setMapMessage("At A: now heading to B.");
+      window.setTimeout(() => setMapMessage(null), 4_000);
+    });
   };
 
   // A new offer (new id) takes over the map; fill-in updates to the same offer just refresh it.
@@ -1528,6 +1571,9 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
           {activeRoute && (
             <div className="journey-destination" title={`${activeRoute.destination.name}${activeRoute.destination.context ? `, ${activeRoute.destination.context}` : ""}`}>
               <b>TO</b><span>{activeRoute.destination.name}{activeRoute.destination.context ? `, ${activeRoute.destination.context}` : ""}</span>
+              {rideLegRef.current?.destination && rideLegRef.current.pickup.id === activeRoute.destination.id && (
+                <button type="button" className="ride-on-to-b" onClick={() => goToRideDestinationRef.current()} aria-label="Picked up: route on to B">A → B</button>
+              )}
             </div>
           )}
           {activeRoute && (activeRoute.finalMinorRoadMiles ?? 0) > 0.05 && (

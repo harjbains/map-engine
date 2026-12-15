@@ -84,7 +84,7 @@ function badges(offer: OfferSnapshot) {
  * zoomed out with area names, plus small boxes for distance to A, trip and fare.
  * Hides itself after `displaySeconds` (null: stays until hidden, used for the JOB button).
  */
-export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, showPostcodes = true, compact = false, avoidLanes = false, onNavigate }: { map: maplibregl.Map; showPostcodes?: boolean; compact?: boolean; offer: OfferSnapshot; displaySeconds: number | null; onHide: () => void; car?: CarPosition | null; avoidLanes?: boolean; onNavigate?: (pickup: Destination) => void }) {
+export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, showPostcodes = true, compact = false, avoidLanes = false, onNavigate }: { map: maplibregl.Map; showPostcodes?: boolean; compact?: boolean; offer: OfferSnapshot; displaySeconds: number | null; onHide: () => void; car?: CarPosition | null; avoidLanes?: boolean; onNavigate?: (pickup: Destination, destination: Destination | null) => void }) {
   const basePadding = compact ? COMPACT_PADDING : PADDING;
   const padding = avoidLanes ? { ...basePadding, top: basePadding.top + 52 } : basePadding;
   const [lanes, setLanes] = useState<{ state: "checking" | "done" | "failed"; pickup: LaneRoute | null; destination: LaneRoute | null }>({ state: "checking", pickup: null, destination: null });
@@ -256,7 +256,14 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
             <button
               type="button"
               disabled={!pickupPoint}
-              onClick={() => pickupPoint && onNavigate({ id: `${offer.id}-pickup`, name: pickupPostcode ? `Pickup ${pickupPostcode}` : "Pickup", context: offer.pickup.area ?? "", latitude: pickupPoint.latitude, longitude: pickupPoint.longitude })}
+              onClick={() => {
+                if (!pickupPoint) return;
+                const destinationPoint = points?.destination ?? null;
+                onNavigate(
+                  { id: `${offer.id}-pickup`, name: pickupPostcode ? `Pickup ${pickupPostcode}` : "Pickup", context: offer.pickup.area ?? "", latitude: pickupPoint.latitude, longitude: pickupPoint.longitude },
+                  destinationPoint ? { id: `${offer.id}-destination`, name: destinationPostcode ? `Drop-off ${destinationPostcode}` : "Drop-off", context: offer.destination.area ?? "", latitude: destinationPoint.latitude, longitude: destinationPoint.longitude } : null,
+                );
+              }}
             >Navigate to A</button>
           )}
         </div>
