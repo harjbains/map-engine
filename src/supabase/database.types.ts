@@ -48,6 +48,7 @@ export interface Database {
       pause_uber_session: { Args: { p_date: string }; Returns: Database["public"]["Tables"]["uber_sessions"]["Row"] };
       resume_uber_session: { Args: { p_date: string }; Returns: Database["public"]["Tables"]["uber_sessions"]["Row"] };
       end_uber_session: { Args: { p_date: string }; Returns: Database["public"]["Tables"]["uber_sessions"]["Row"] };
+      record_uber_offer_page_timing: { Args: { p_offer_id: string; p_timing: Json }; Returns: boolean };
     };
     Enums: { uber_day_status: "working" | "completed" | "missed"; uber_plan_day_weight: "light" | "normal" | "heavy"; uber_session_status: "active" | "paused" | "completed" };
     CompositeTypes: Record<string, never>;

@@ -1,3 +1,4 @@
+import { offerArrived } from "./offer-timing.js";
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OfferCardType, OfferSnapshot } from "./types.js";
@@ -111,6 +112,7 @@ export function useLiveOffers(client: SupabaseClient<any>, signedIn: boolean) {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "uber_offers" }, (payload) => {
         const row = payload.new as UberOfferRow;
         if (!isFreshOffer(row, Date.now())) return;
+        offerArrived(row.id, row.captured_at ?? null, row.received_at ?? null);
         setOffer(offerFromRow(row));
         setIsNew(true);
       })

@@ -8,6 +8,7 @@ import { stopsFromPoints } from "./offer-ride-stops.js";
 import type { RideStops } from "./ride-plan.js";
 import type { OfferSnapshot } from "./types.js";
 import { setOfferPlaceNames } from "./offer-warmup.js";
+import { markOffer } from "./offer-timing.js";
 import "./offer-modal.css";
 import "./offer-on-map.css";
 
@@ -154,6 +155,7 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
       setLanes({ state: failed && !tripLanes && !pickupLanes ? "failed" : "done", pickup: pickupLanes, destination: tripLanes });
     };
 
+    markOffer(offer.id, "shown");
     void (async () => {
       const [pickup, destination] = await Promise.all([
         placeOfferLocation(offer.pickup, controller.signal),
@@ -178,7 +180,9 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
         markers.push(new maplibregl.Marker({ element: pin("B", "destination", showPostcodes ? destinationPostcode : null) }).setLngLat([destination.longitude, destination.latitude]).addTo(map));
         bounds.extend([destination.longitude, destination.latitude]);
       }
+      if (pickup || destination) markOffer(offer.id, "pinsShown");
       if (!pickup || !destination) {
+        markOffer(offer.id, "routeFailed");
         removeRoute(map);
         setStatus({ kind: "unplaced" });
         if (!bounds.isEmpty()) map.easeTo({ center: bounds.getCenter(), zoom: 11, bearing: 0, pitch: 0, duration: 600 });
@@ -186,6 +190,7 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
       }
       // Zoom to A and B with a dashed line straight away; the road route replaces it when it arrives.
       drawRoute(map, [[pickup.longitude, pickup.latitude], [destination.longitude, destination.latitude]], true);
+      markOffer(offer.id, "lineShown");
       const first = { west: bounds.getWest(), east: bounds.getEast(), south: bounds.getSouth(), north: bounds.getNorth() };
       map.stop();
       map.fitBounds(bounds, { padding, maxZoom: 14, bearing: 0, pitch: 0, duration: 300 });
@@ -193,12 +198,14 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
         const route = await calculateRoute(pickup, { id: offer.id, name: offer.destination.name ?? "Destination", context: destinationPostcode ?? "", ...destination }, controller.signal);
         if (controller.signal.aborted) return;
         drawRoute(map, route.geometry.coordinates, false);
+        markOffer(offer.id, "routeShown");
         for (const coordinate of route.geometry.coordinates) bounds.extend(coordinate);
         setStatus({ kind: "route", miles: route.distanceMiles });
         setTripEstimate({ minutes: route.durationMinutes, miles: route.distanceMiles });
       } catch {
         if (controller.signal.aborted) return;
         drawRoute(map, [[pickup.longitude, pickup.latitude], [destination.longitude, destination.latitude]], true);
+        markOffer(offer.id, "routeFailed");
         setStatus({ kind: "straight", miles: straightLineMiles(pickup, destination) });
         setTripEstimate({ minutes: null, miles: straightLineMiles(pickup, destination) });
       }

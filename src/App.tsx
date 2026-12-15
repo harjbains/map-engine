@@ -6,6 +6,8 @@ import { ChangelogModal } from "./dashboard/ChangelogModal.js";
 import { DUMMY_OFFERS } from "./offer/dummy-offers.js";
 import type { OfferSnapshot } from "./offer/types.js";
 import { useLiveOffers } from "./offer/live-offers.js";
+import { setOfferTimingSender } from "./offer/offer-timing.js";
+import { BUILD_CHANNEL } from "./ported-map/map-engine/config";
 import { UberRepository } from "./uber/repository.js";
 import { UberWeekService } from "./uber/service.js";
 import { deriveEarningsTransition, type EarningsTransition } from "./uber/milestones.js";
@@ -129,6 +131,15 @@ export default function App() {
       setDemoOffer((current) => (current ? { ...current, acceptedAt: new Date().toISOString(), duringTrip } : current));
     };
   }, []);
+
+  // Each live offer's screen timings are saved with it, to find where the delay is.
+  useEffect(() => {
+    setOfferTimingSender((timing) => supabaseClient.rpc("record_uber_offer_page_timing", {
+      p_offer_id: timing.offerId,
+      p_timing: { marks: timing.marks, userAgent: navigator.userAgent.slice(0, 160), channel: BUILD_CHANNEL },
+    }));
+    return () => setOfferTimingSender(null);
+  }, [supabaseClient]);
 
   // Live offers sent by the UberIntel phone are drawn on the map automatically while signed in.
   const liveOffer = useLiveOffers(supabaseClient, session === true);
