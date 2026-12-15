@@ -40,10 +40,17 @@ export function ensureOfferPlaceLayer(map: maplibregl.Map) {
 }
 
 /** Minor roads and street names are faded while a ride is shown, so area names stand out (day and night). */
-const FADED_LAYERS: [string, "line-opacity" | "text-opacity", number][] = [
+// Only local roads fade. Motorways, A roads (trunk/primary) and B roads (secondary)
+// keep their lines and their names.
+const MAJOR_ROAD_NAME_OPACITY = [
+  "match", ["get", "roadClass"],
+  ["motorway", "trunk", "primary", "secondary"], 1,
+  0,
+] as const;
+const FADED_LAYERS: [string, "line-opacity" | "text-opacity", unknown][] = [
   ["road-local", "line-opacity", 0.25],
   ["road-local-casing", "line-opacity", 0.15],
-  ["road-name-smart", "text-opacity", 0],
+  ["road-name-smart", "text-opacity", MAJOR_ROAD_NAME_OPACITY],
 ];
 const savedPaint = new WeakMap<maplibregl.Map, Map<string, unknown>>();
 
@@ -79,7 +86,7 @@ export function setOfferPlaceNames(map: maplibregl.Map, visible: boolean) {
     const key = `${layer}|${property}`;
     if (visible) {
       if (!saved.has(key)) saved.set(key, map.getPaintProperty(layer, property));
-      map.setPaintProperty(layer, property, faded);
+      map.setPaintProperty(layer, property, faded as never);
     } else if (saved.has(key)) {
       map.setPaintProperty(layer, property, saved.get(key) as never);
       saved.delete(key);
