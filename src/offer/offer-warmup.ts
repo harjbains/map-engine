@@ -51,7 +51,16 @@ const FADED_LAYERS: [string, "line-opacity" | "text-opacity", unknown][] = [
   ["road-local", "line-opacity", 0.25],
   ["road-local-casing", "line-opacity", 0.15],
   ["road-name-smart", "text-opacity", MAJOR_ROAD_NAME_OPACITY],
+  // The bold area-name layer already draws every village; hide the small copies underneath.
+  ["place-village", "text-opacity", 0],
 ];
+// Zoomed out, only villages and suburbs show; smaller hamlets and neighbourhoods join from
+// zoom 12, so names don't pile on top of each other.
+const AREA_NAME_OPACITY = [
+  "step", ["zoom"],
+  ["match", ["get", "class"], ["village", "suburb"], 1, 0],
+  12, 1,
+] as const;
 const savedPaint = new WeakMap<maplibregl.Map, Map<string, unknown>>();
 
 function isLightColour(value: unknown) {
@@ -77,7 +86,7 @@ export function setOfferPlaceNames(map: maplibregl.Map, visible: boolean) {
     map.setPaintProperty(OFFER_PLACE_LAYER, "text-halo-color", night ? "#05090b" : ((map.getPaintProperty("place-village", "text-halo-color") as string | undefined) ?? "#f1efe8"));
     map.setPaintProperty(OFFER_PLACE_LAYER, "text-halo-width", night ? 2.4 : 1.8);
   }
-  map.setPaintProperty(OFFER_PLACE_LAYER, "text-opacity", visible ? 1 : 0);
+  map.setPaintProperty(OFFER_PLACE_LAYER, "text-opacity", visible ? AREA_NAME_OPACITY as never : 0);
 
   let saved = savedPaint.get(map);
   if (!saved) { saved = new Map(); savedPaint.set(map, saved); }

@@ -247,39 +247,68 @@ function interpolateAlongPolyline(
   return { coord: poly.coords[last], screen: poly.screen[last] };
 }
 
-/** Extracts a sub-polyline centered symmetrically around anchorDistPx so line-center lands right on the anchor. */
-/** Point `extraPx` beyond one end of the polyline, continuing the direction of its end segment. */
-function extendBeyondEnd(poly: ProjectedPolyline, atStart: boolean, extraPx: number): [number, number] {
-  const n = poly.coords.length;
-  const [inner, outer] = atStart ? [1, 0] : [n - 2, n - 1];
-  const a = poly.coords[inner];
-  const b = poly.coords[outer];
-  const segPx = Math.hypot(poly.screen[outer].x - poly.screen[inner].x, poly.screen[outer].y - poly.screen[inner].y);
-  if (segPx < 0.5 || extraPx <= 0) return b;
-  const t = extraPx / segPx;
-  return [b[0] + (b[0] - a[0]) * t, b[1] + (b[1] - a[1]) * t];
-}
-
 /**
  * A slice of the road centred exactly on the anchor, so a line-center label sits on the anchor.
  * Near the end of a tile piece the short side is continued straight on; an off-centre slice made
  * labels slide along the road ("walk") whenever the zoom or the loaded tile pieces changed.
  */
 function sliceCenteredPolyline(poly: ProjectedPolyline, anchorDistPx: number, halfWindowPx = LABEL_SLICE_HALF_PX): [number, number][] {
-  const anchor = Math.max(0, Math.min(poly.totalPx, anchorDistPx));
-  const half = Math.max(MIN_RENDERABLE_LINE_PX / 2, Math.min(halfWindowPx, Math.max(anchor, poly.totalPx - anchor)));
-  const fromDist = anchor - half;
-  const toDist = anchor + half;
+  const n = poly.coords.length;
+  const anchorPx = Math.max(0, Math.min(poly.totalPx, anchorDistPx));
+  const halfPx = Math.max(MIN_RENDERABLE_LINE_PX / 2, Math.min(halfWindowPx, Math.max(anchorPx, poly.totalPx - anchorPx)));
+
+  // MapLibre's line-center puts the label at the middle of the line measured on the MAP, not on the
+  // screen. With the map tilted (3D) the far half of a screen-symmetric slice covers more ground, so
+  // the label sat off the anchor and slid along the road as the car moved. Measure the slice in map
+  // distance instead, so its map middle is exactly the anchor at any tilt.
+  const cosLat = Math.cos((poly.coords[0][1] * Math.PI) / 180);
+  const cumM: number[] = new Array(n);
+  cumM[0] = 0;
+  for (let i = 1; i < n; i += 1) {
+    const [a, b] = [poly.coords[i - 1], poly.coords[i]];
+    cumM[i] = cumM[i - 1] + Math.hypot((b[0] - a[0]) * cosLat, b[1] - a[1]);
+  }
+  const totalM = cumM[n - 1];
+  let seg = 1;
+  while (seg < n - 1 && poly.cumPx[seg] < anchorPx) seg += 1;
+  const segPx = poly.cumPx[seg] - poly.cumPx[seg - 1];
+  const segM = cumM[seg] - cumM[seg - 1];
+  const t = segPx > 0 ? Math.max(0, Math.min(1, (anchorPx - poly.cumPx[seg - 1]) / segPx)) : 0;
+  const anchorM = cumM[seg - 1] + segM * t;
+  const mPerPx = segPx > 0.5 && segM > 0 ? segM / segPx : totalM / poly.totalPx;
+  const halfM = halfPx * mPerPx;
+  const fromM = anchorM - halfM;
+  const toM = anchorM + halfM;
+
+  const pointAtM = (d: number): [number, number] => {
+    for (let i = 1; i < n; i += 1) {
+      if (d <= cumM[i] || i === n - 1) {
+        const span = cumM[i] - cumM[i - 1];
+        const k = span > 0 ? Math.max(0, Math.min(1, (d - cumM[i - 1]) / span)) : 0;
+        const [a, b] = [poly.coords[i - 1], poly.coords[i]];
+        return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+      }
+    }
+    return poly.coords[n - 1];
+  };
+  /** Continues the end segment straight on by extraM of map distance. */
+  const beyond = (atStart: boolean, extraM: number): [number, number] => {
+    const [inner, outer] = atStart ? [1, 0] : [n - 2, n - 1];
+    const [a, b] = [poly.coords[inner], poly.coords[outer]];
+    const len = Math.hypot((b[0] - a[0]) * cosLat, b[1] - a[1]);
+    if (len <= 0 || extraM <= 0) return b;
+    const k = extraM / len;
+    return [b[0] + (b[0] - a[0]) * k, b[1] + (b[1] - a[1]) * k];
+  };
 
   const coords: [number, number][] = [];
-  coords.push(fromDist < 0 ? extendBeyondEnd(poly, true, -fromDist) : interpolateAlongPolyline(poly, fromDist).coord);
-  if (fromDist < 0) coords.push(poly.coords[0]);
-  for (let i = 1; i < poly.coords.length - 1; i += 1) {
-    const d = poly.cumPx[i];
-    if (d > fromDist + 0.5 && d < toDist - 0.5) coords.push(poly.coords[i]);
+  coords.push(fromM < 0 ? beyond(true, -fromM) : pointAtM(fromM));
+  if (fromM < 0) coords.push(poly.coords[0]);
+  for (let i = 1; i < n - 1; i += 1) {
+    if (cumM[i] > fromM + 1e-9 && cumM[i] < toM - 1e-9) coords.push(poly.coords[i]);
   }
-  if (toDist > poly.totalPx) coords.push(poly.coords[poly.coords.length - 1]);
-  coords.push(toDist > poly.totalPx ? extendBeyondEnd(poly, false, toDist - poly.totalPx) : interpolateAlongPolyline(poly, toDist).coord);
+  if (toM > totalM) coords.push(poly.coords[n - 1]);
+  coords.push(toM > totalM ? beyond(false, toM - totalM) : pointAtM(toM));
   return coords;
 }
 
@@ -682,6 +711,13 @@ export function planStreetLabels(input: PlanStreetLabelsInput): PlanStreetLabels
 
     accepted.push(item);
     nextAnchors.set(item.group.key, { lon: item.anchor.coord[0], lat: item.anchor.coord[1] });
+  }
+  // A street that lost its slot this time (too close to another label) keeps its old spot, so when
+  // it comes back it reappears where it was instead of jumping to a new place along the road.
+  for (const item of scored) {
+    if (nextAnchors.has(item.group.key)) continue;
+    const prev = previousAnchors.get(item.group.key);
+    if (prev) nextAnchors.set(item.group.key, prev);
   }
 
   const features: PlanStreetLabelsResult["features"] = accepted.map((item) => ({
