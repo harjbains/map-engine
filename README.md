@@ -29,3 +29,12 @@ npm run check
 This runs both TypeScript configurations and application tests. `npm run build`
 produces the static application. See `supabase/README.md` for migrations and
 pgTAP tests. A genuine write check requires signing in through the running app.
+
+## Hosting (Cloudflare Workers)
+
+The live site is built by Cloudflare Workers Builds on every push to `master`.
+
+- Build command: `bash scripts/build-cloudflare.sh` (Current at `/`, Beta at `/beta/`)
+- Deploy command: `npx wrangler deploy` (static assets from `dist/`, see `wrangler.jsonc`)
+- Build variable: `TOMTOM_API_KEY`, or live traffic is silently off
+- Optional `BETA_REF` builds Beta from another branch or commit
