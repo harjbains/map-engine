@@ -6,12 +6,16 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
       <header>
         <div>
           <small>MAP-ENGINE</small>
-          <h1>v3.7.3 Updates</h1>
+          <h1>v3.8.0 Updates</h1>
           <p>Offers drawn on the main map, reservation &amp; multi-stop warnings</p>
         </div>
         <button type="button" aria-label="Close changelog" onClick={onClose}>×</button>
       </header>
       <div style={{ padding: "10px 0", display: "grid", gap: "10px", color: "#d9f5ff", lineHeight: 1.4 }}>
+        <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
+          <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Current and Beta</h3>
+          <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>Settings → App now switches between Current (the everyday version) and Beta (new features first). Beta's badge is amber. First Beta feature: Avoid lanes on every ride — an amber route that keeps off narrow lanes, its time and distance for Pickup, Destination and Trip, and a Navigate to A button that starts the lane-free route to the pickup.</p>
+        </article>
         <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Clearer Ride Map</h3>
           <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>Area names are bigger and bolder (with a dark outline at night), and minor roads and street names fade while a ride is shown. The ride boxes now read Pickup (time and distance to A), Destination (A to B) and Trip (the total of both), and sit higher up so the route gets more room.</p>

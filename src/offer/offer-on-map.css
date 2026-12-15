@@ -37,3 +37,8 @@
 .zoom-controls button.offer-last-job{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .drive-shell.clean-screen .offer-onmap{top:10px}
 .drive-shell.clean-screen .map-alert{display:none}
+.offer-onmap-lanes{display:flex;align-items:center;gap:14px;padding:6px 8px 6px 12px;border:1px solid #f5a52466;border-radius:12px;background:rgba(29,19,0,.88);color:#ffe2ad;font:700 13px system-ui;box-shadow:0 6px 24px #0007;pointer-events:auto}
+.offer-onmap-lanes small{color:#f5a524;font:800 11px system-ui;letter-spacing:.08em;text-transform:uppercase}
+.offer-onmap-lanes b{color:#fff3dc;font-weight:800;white-space:nowrap}
+.offer-onmap-lanes button{margin-left:auto;min-height:36px;padding:0 14px;border:0;border-radius:9px;background:#f5a524;color:#1d1300;font:800 13px system-ui;cursor:pointer}
+.offer-onmap-lanes button:disabled{opacity:.4;cursor:default}

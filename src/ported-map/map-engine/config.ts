@@ -179,7 +179,15 @@ export const STORAGE_KEYS = {
   locationGranted: "map-engine-location-granted-v1",
 } as const;
 
-export const APP_VERSION = "v3.7.3";
+export const APP_VERSION = "v3.8.0";
+/** Which copy of the site this is: Current at /map-engine/, Beta (new features first) at /map-engine/beta/. */
+export const BUILD_CHANNEL: "current" | "beta" = typeof __BUILD_CHANNEL__ !== "undefined" && __BUILD_CHANNEL__ === "beta" ? "beta" : "current";
+export const IS_BETA = BUILD_CHANNEL === "beta";
+/** The other copy's address, for the Current/Beta switch in Settings. */
+export function channelUrl(channel: "current" | "beta") {
+  const base = typeof window === "undefined" ? "/map-engine/" : window.location.pathname.replace(/beta\/.*$/, "").replace(/[^/]*$/, "");
+  return channel === "beta" ? `${base}beta/` : base;
+}
 export const ROUTE_TIMEOUT_MS = 18_000;
 export const DEFAULT_START = { longitude: -2.152557, latitude: 52.556476, zoom: 15.3 } as const;
 
