@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import { calculateRoute } from "../ported-map/lib/routing";
 import { displayPostcode, placeOfferLocation, straightLineMiles, type ResolvedPoint } from "./offer-location.js";
-import { avoidLanesLeg, formatPounds, laneLegText, legText, resolveLeg, totalLegText, tripRate, type Leg } from "./offer-metrics.js";
+import { avoidLanesLeg, formatLeg, formatPounds, laneLegText, repairMiles, resolveLeg, totalLegText, tripRate, type Leg } from "./offer-metrics.js";
 import { compareAvoidLanes, type LaneRoute } from "./offer-avoid-lanes.js";
 import { stopsFromPoints } from "./offer-ride-stops.js";
 import type { RideStops } from "./ride-plan.js";
@@ -79,6 +79,17 @@ function badges(offer: OfferSnapshot) {
   if (offer.isReservation) list.push("RESERVATION");
   if (offer.isMultiStop) list.push(offer.stopCount && offer.stopCount > 0 ? `${offer.stopCount} STOP${offer.stopCount === 1 ? "" : "S"}` : "MULTI-STOP");
   return list;
+}
+
+/** A leg with gaps filled from our route; a repaired decimal point counts as an estimate, so it shows ≈. */
+function shownLeg(read: ReturnType<typeof repairMiles>, estimate: Leg | null) {
+  const leg = resolveLeg(read, estimate);
+  return { ...leg, estimated: leg.estimated || read.repaired };
+}
+
+function shownText(leg: ReturnType<typeof shownLeg>) {
+  const text = formatLeg(leg.minutes, leg.miles);
+  return leg.estimated && text !== "–" ? `≈ ${text}` : text;
 }
 
 /** "6 min · 1.7 mi" on one line, or minutes above miles when the strip is narrow. */
@@ -232,11 +243,11 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
   }, [map, offer.id, pickupPostcode, offer.pickup.lat, offer.pickup.lon, destinationPostcode, offer.destination.lat, offer.destination.lon, showPostcodes, avoidLanes]);
 
   const warnings = badges(offer);
-  const pickupRead: Leg = { minutes: offer.pickupMinutes, miles: offer.pickupMiles };
-  const destinationRead: Leg = { minutes: offer.tripMinutes, miles: offer.tripMiles };
+  const pickupRead = repairMiles({ minutes: offer.pickupMinutes, miles: offer.pickupMiles }, toAEstimate);
+  const destinationRead = repairMiles({ minutes: offer.tripMinutes, miles: offer.tripMiles }, tripEstimate);
   const roughPoints = points ? ([["A", points.pickup], ["B", points.destination]] as const).filter(([, point]) => point?.precision === "district").map(([letter]) => letter) : [];
-  const pickupShown = resolveLeg(pickupRead, toAEstimate);
-  const destinationShown = resolveLeg(destinationRead, tripEstimate);
+  const pickupShown = shownLeg(pickupRead, toAEstimate);
+  const destinationShown = shownLeg(destinationRead, tripEstimate);
   const rate = tripRate(offer.farePence, pickupShown, destinationShown, goodRatePence);
   const lanePickup = lanes.pickup ? avoidLanesLeg(pickupShown, lanes.pickup) : null;
   const laneDestination = lanes.destination ? avoidLanesLeg(destinationShown, lanes.destination) : null;
@@ -251,8 +262,8 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
         </div>
       )}
       <div className="offer-onmap-boxes">
-        <div><small>Pickup</small><LegValue text={legText(pickupRead, toAEstimate)} /></div>
-        <div><small>Destination</small><LegValue text={legText(destinationRead, tripEstimate)} /></div>
+        <div><small>Pickup</small><LegValue text={shownText(pickupShown)} /></div>
+        <div><small>Destination</small><LegValue text={shownText(destinationShown)} /></div>
         <div className="total"><small>Trip</small><LegValue text={totalLegText(pickupShown, destinationShown)} /></div>
         <div className={`rate${rate ? (rate.good ? " good" : " poor") : ""}`}><small>Per mile</small><b>{rate ? `${rate.estimated ? "≈ " : ""}${formatPounds(rate.pencePerMile)}` : "–"}</b></div>
         <div className="fare"><small>Fare</small><b>{formatPounds(offer.farePence)}</b></div>

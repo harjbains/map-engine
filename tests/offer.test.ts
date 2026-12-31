@@ -219,3 +219,19 @@ test("tripRate judges the whole trip, pickup included, against the threshold", (
   assert.equal(tripRate(435, resolveLeg({ minutes: 2, miles: null }, null), destination, 90), null);
   assert.equal(tripRate(435, resolveLeg({ minutes: 2, miles: null }, { minutes: 2, miles: 0.5 }), destination, 90)?.estimated, true);
 });
+
+import { repairMiles } from "../src/offer/offer-metrics.js";
+
+test("repairMiles puts back a lost decimal point and leaves real distances alone", () => {
+  const miles = (minutes: number | null, read: number | null, route: number | null = null) => repairMiles({ minutes, miles: read }, route === null ? null : { minutes: null, miles: route }).miles;
+  assert.equal(miles(6, 17), 1.7);
+  assert.equal(miles(2, 5), 0.5, "0.5 read as 05");
+  assert.equal(miles(25, 125), 12.5);
+  assert.equal(miles(14, 17, 1.8), 1.7, "slow traffic: caught by our own route");
+  assert.equal(miles(null, 17, 1.8), 1.7, "minutes missed: caught by our own route");
+  assert.equal(miles(17, 17), 17, "a motorway run stays");
+  assert.equal(miles(30, 17, 16.4), 17);
+  assert.equal(miles(8, 3, 2.6), 3);
+  assert.equal(miles(6, 1.7), 1.7);
+  assert.equal(miles(6, null), null);
+});

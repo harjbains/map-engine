@@ -34,6 +34,24 @@ export function legText(read: Leg, estimate: Leg | null) {
   return text === "–" ? text : `≈ ${text}`;
 }
 
+/** No leg averages more than this; a reading that does has lost its decimal point. */
+const MAX_AVERAGE_MPH = 75;
+
+/**
+ * The phone sometimes misses the decimal point, so "1.7 mi" arrives as 17. Only a whole number can be such
+ * a misread. It is put right when the leg's own minutes make it impossibly fast, or when our own route is
+ * under a third of it and a tenth of it fits that route better. Anything else is left exactly as read.
+ */
+export function repairMiles(read: Leg, estimate: Leg | null): Leg & { repaired: boolean } {
+  const unchanged = { ...read, repaired: false };
+  const { miles, minutes } = read;
+  if (miles === null || miles < 1 || !Number.isInteger(miles)) return unchanged;
+  const tooFast = minutes !== null && minutes > 0 && miles / minutes * 60 > MAX_AVERAGE_MPH;
+  const route = estimate?.miles ?? null;
+  const tooFar = route !== null && route > 0 && miles > route * 3 && Math.abs(Math.log(miles / 10 / route)) < Math.abs(Math.log(miles / route));
+  return tooFast || tooFar ? { minutes, miles: miles / 10, repaired: true } : unchanged;
+}
+
 type ResolvedLeg = { minutes: number | null; miles: number | null; estimated: boolean };
 
 /** One leg as shown: the phone's reading, with gaps filled from the route estimate. */
