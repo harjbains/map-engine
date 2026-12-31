@@ -293,6 +293,11 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
             parsed.averageSpeedZoneColor = "magenta";
             parsed.avgColorMigratedV2 = true;
           }
+          // Once per screen: the old 20 seconds was too long. A later choice in Settings is kept.
+          if (!parsed.offerSecondsShortened) {
+            parsed.offerDisplaySeconds = Math.min(parsed.offerDisplaySeconds ?? 10, 10);
+            parsed.offerSecondsShortened = true;
+          }
           const next = {
             ...DEFAULT_SETTINGS,
             ...parsed,

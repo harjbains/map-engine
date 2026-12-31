@@ -116,6 +116,8 @@ export type Settings = {
   pitch: number;
   /** How long a live offer stays on the map before it hides itself. */
   offerDisplaySeconds: number;
+  /** Set once saved settings from the old 20 second default have been shortened. */
+  offerSecondsShortened: boolean;
   offerPinPostcodes: boolean;
   /** Rides at or above this many pence per mile (pickup + trip) show green, below it dark red. */
   goodRatePence: number;
@@ -173,7 +175,8 @@ export const DEFAULT_SETTINGS: Settings = {
   streetNameDensity: 55,
   routeProfile: "fast",
   pitch: 55,
-  offerDisplaySeconds: 20,
+  offerDisplaySeconds: 10,
+  offerSecondsShortened: true,
   offerPinPostcodes: true,
   goodRatePence: 90,
   cleanScreen: true,
@@ -188,7 +191,7 @@ export const STORAGE_KEYS = {
   locationGranted: "map-engine-location-granted-v1",
 } as const;
 
-export const APP_VERSION = "v3.11.1";
+export const APP_VERSION = "v3.11.2";
 /** Which copy of the site this is: Current at the site base (/ on Cloudflare, /map-engine/ on GitHub Pages), Beta at <base>beta/. */
 export const BUILD_CHANNEL: "current" | "beta" = typeof __BUILD_CHANNEL__ !== "undefined" && __BUILD_CHANNEL__ === "beta" ? "beta" : "current";
 export const IS_BETA = BUILD_CHANNEL === "beta";

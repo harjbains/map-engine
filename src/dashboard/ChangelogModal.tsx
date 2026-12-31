@@ -6,7 +6,7 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
       <header>
         <div>
           <small>MAP-ENGINE</small>
-          <h1>v3.11.1 Updates</h1>
+          <h1>v3.11.2 Updates</h1>
           <p>Bigger stop and reservation warnings</p>
         </div>
         <button type="button" aria-label="Close changelog" onClick={onClose}>×</button>
@@ -14,7 +14,7 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
       <div style={{ padding: "10px 0", display: "grid", gap: "10px", color: "#d9f5ff", lineHeight: 1.4 }}>
         <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Bigger warnings</h3>
-          <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>Reservation and multiple stop warnings are larger and keep flashing, and stay on the map after you accept until you tap them.</p>
+          <p style={{ margin: 0, fontSize: "14px", opacity: 0.9 }}>Reservation and multiple stop warnings are larger and keep flashing, and stay on the map after you accept until you tap them. Offers now clear after 10 seconds instead of 20 (Settings → Live offers).</p>
         </article>
         <article style={{ background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.1)" }}>
           <h3 style={{ margin: "0 0 4px", color: "#35f1bd", fontSize: "16px" }}>Per mile, dashboard and street names</h3>
