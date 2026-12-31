@@ -166,6 +166,7 @@ test("offerFromRow maps reservation and multi-stop flags", () => {
   assert.equal(flagged.isReservation, true);
   assert.equal(flagged.isMultiStop, true, "a stop count implies a multi-stop ride");
   assert.equal(flagged.stopCount, 2);
+  assert.equal(offerFromRow({ ...row, is_multi_stop: false, stop_count: 1 }).isMultiStop, true, "one stop counts too");
 });
 
 import { legText } from "../src/offer/offer-metrics.js";

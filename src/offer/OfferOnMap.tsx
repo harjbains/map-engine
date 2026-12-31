@@ -77,7 +77,8 @@ type CarPosition = { latitude: number; longitude: number };
 export function badges(offer: OfferSnapshot) {
   const list: string[] = [];
   if (offer.isReservation) list.push("RESERVATION");
-  if (offer.isMultiStop) list.push(offer.stopCount && offer.stopCount > 0 ? `${offer.stopCount} STOP${offer.stopCount === 1 ? "" : "S"}` : "MULTIPLE STOPS");
+  // One extra stop is a multiple stop ride too; "1 STOP" was too easy to miss.
+  if (offer.isMultiStop) list.push(offer.stopCount && offer.stopCount > 1 ? `${offer.stopCount} STOPS` : "MULTIPLE STOPS");
   return list;
 }
 
