@@ -6,7 +6,6 @@ import { ChangelogModal } from "./dashboard/ChangelogModal.js";
 import { DUMMY_OFFERS } from "./offer/dummy-offers.js";
 import type { OfferSnapshot } from "./offer/types.js";
 import { useLiveOffers } from "./offer/live-offers.js";
-import { useDayLog } from "./offer/day-earnings.js";
 import { setOfferTimingSender } from "./offer/offer-timing.js";
 import { BUILD_CHANNEL } from "./ported-map/map-engine/config";
 import { UberRepository } from "./uber/repository.js";
@@ -144,7 +143,6 @@ export default function App() {
 
   // Live offers sent by the UberIntel phone are drawn on the map automatically while signed in.
   const liveOffer = useLiveOffers(supabaseClient, session === true);
-  const dayLog = useDayLog(supabaseClient, session === true, dashboard);
   const latestOffer = liveOffer.offer ?? demoOffer;
   // Live arrivals and the ?offer=demo job show by themselves; the last saved offer waits for the JOB button.
   const latestOfferIsNew = liveOffer.offer ? liveOffer.isNew : demoOffer !== null;
@@ -163,7 +161,6 @@ export default function App() {
         onStartShift={startShift} onEndShift={endShift} onUpdateShift={updateShift} onDeleteShift={deleteShift}
         transition={transition}
         latestOffer={latestOffer}
-        dayLog={dayLog}
         latestOfferIsNew={latestOfferIsNew}
       />
       {session === false && <UberAuthPanel client={supabaseClient} />}

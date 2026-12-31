@@ -204,7 +204,6 @@ export function SettingsPanel({ settings, offlinePack, packRadius, packProgress,
               />
             </label>
             <p className="settings-note">Per mile is the fare divided by the whole trip, pickup included. At or above this it shows green, below it dark red.</p>
-            <Toggle label="Today's total and £ per hour if accepted" checked={settings.offerDayTotals} onChange={(value) => onBatchSettings({ offerDayTotals: value })} />
             <Toggle label="Postcodes beside A and B" checked={settings.offerPinPostcodes} onChange={(value) => onBatchSettings({ offerPinPostcodes: value })} />
             <Toggle label="Clean screen (Ride details button only)" checked={settings.cleanScreen} onChange={(value) => onBatchSettings({ cleanScreen: value })} />
             <p className="settings-note">While a ride is on the map, every other button hides. Press Ride details again to go back to the normal map.</p>

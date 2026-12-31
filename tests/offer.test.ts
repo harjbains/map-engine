@@ -235,34 +235,3 @@ test("repairMiles puts back a lost decimal point and leaves real distances alone
   assert.equal(miles(6, 1.7), 1.7);
   assert.equal(miles(6, null), null);
 });
-
-import { ifAccepted, workedMinutes, type DayRide } from "../src/offer/day-earnings.js";
-
-test("ifAccepted gives today's total and hourly rate for an offer", () => {
-  const at = (clock: string) => Date.parse(`2026-12-31T${clock}:00Z`);
-  const ride = (id: string, clock: string, farePence: number, minutes: number, accepted = true): DayRide => ({ id, capturedAt: at(clock), acceptedAt: accepted ? at(clock) : null, farePence, minutes });
-  const offer = { id: "new", farePence: 1000, acceptedAt: null, duringTrip: false };
-  const none = { pence: 0, at: null };
-  const rides = [ride("a", "04:00", 800, 20), ride("x", "04:25", 400, 15, false), ride("b", "04:30", 1200, 20)];
-
-  // 04:00 to 05:00 worked, then a 20 minute ride: £30 over 80 minutes.
-  assert.deepEqual(ifAccepted({ rides, saved: none }, offer, 20, at("05:00")), { totalPence: 3000, pencePerHour: 2250 });
-  // A saved figure covers a ride the phone missed; only rides accepted since are added to it.
-  assert.equal(ifAccepted({ rides, saved: { pence: 1500, at: at("04:28") } }, offer, 20, at("05:00")).totalPence, 3700);
-  // A saved figure that is behind the rides doesn't lower the total.
-  assert.equal(ifAccepted({ rides, saved: { pence: 500, at: at("04:59") } }, offer, 20, at("05:00")).totalPence, 3000);
-  // Offered mid-trip at 04:40: the ride under way ends 04:50, so £30 over 70 minutes.
-  assert.equal(ifAccepted({ rides, saved: none }, { ...offer, duringTrip: true }, 20, at("04:40")).pencePerHour, Math.round(3000 / 70 * 60));
-  // The offer itself, once accepted, is never counted twice.
-  const accepted = { ...offer, acceptedAt: "2026-12-31T05:00:30Z" };
-  assert.equal(ifAccepted({ rides: [...rides, ride("new", "05:00", 1000, 20)], saved: none }, accepted, 20, at("05:00")).totalPence, 3000);
-  assert.equal(ifAccepted({ rides, saved: { pence: 3000, at: at("05:30") } }, accepted, 20, at("05:00")).totalPence, 3000);
-  assert.deepEqual(ifAccepted({ rides: [], saved: none }, offer, null, at("05:00")), { totalPence: 1000, pencePerHour: null });
-});
-
-test("workedMinutes leaves out a nap but keeps a quiet wait", () => {
-  const at = (clock: string) => Date.parse(`2026-12-31T${clock}:00Z`);
-  const seen = (clock: string, minutes = 0): DayRide => ({ id: clock, capturedAt: at(clock), acceptedAt: minutes ? at(clock) : null, farePence: 500, minutes });
-  assert.equal(workedMinutes([seen("10:00", 20), seen("10:50")], at("11:00")), 60);
-  assert.equal(workedMinutes([seen("10:00", 20), seen("13:00")], at("13:10")), 30);
-});
