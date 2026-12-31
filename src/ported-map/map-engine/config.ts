@@ -59,6 +59,12 @@ export function normalizeStreetNameDensity(value: unknown): number {
   return Math.max(0, Math.min(100, Math.round(numeric / 5) * 5));
 }
 
+export function normalizeGoodRatePence(value: unknown): number {
+  const numeric = typeof value === "number" ? value : Number.NaN;
+  if (!Number.isFinite(numeric)) return 90;
+  return Math.max(50, Math.min(200, Math.round(numeric / 5) * 5));
+}
+
 export type SafetyOverlayToggleKey =
   | "showTrafficSignals"
   | "showSpeedCameras"
@@ -111,6 +117,8 @@ export type Settings = {
   /** How long a live offer stays on the map before it hides itself. */
   offerDisplaySeconds: number;
   offerPinPostcodes: boolean;
+  /** Rides at or above this many pence per mile (pickup + trip) show green, below it dark red. */
+  goodRatePence: number;
   /** Driving screen shows only the map and a wide JOB button; hold JOB to show the other controls. */
   cleanScreen: boolean;
 };
@@ -167,6 +175,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pitch: 55,
   offerDisplaySeconds: 20,
   offerPinPostcodes: true,
+  goodRatePence: 90,
   cleanScreen: true,
 };
 
@@ -179,7 +188,7 @@ export const STORAGE_KEYS = {
   locationGranted: "map-engine-location-granted-v1",
 } as const;
 
-export const APP_VERSION = "v3.9.2";
+export const APP_VERSION = "v3.10.0";
 /** Which copy of the site this is: Current at the site base (/ on Cloudflare, /map-engine/ on GitHub Pages), Beta at <base>beta/. */
 export const BUILD_CHANNEL: "current" | "beta" = typeof __BUILD_CHANNEL__ !== "undefined" && __BUILD_CHANNEL__ === "beta" ? "beta" : "current";
 export const IS_BETA = BUILD_CHANNEL === "beta";

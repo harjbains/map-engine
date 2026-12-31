@@ -207,3 +207,15 @@ test("avoid-lanes legs scale the card's figures by our router's lane-free penalt
   assert.equal(sameRoute(5, 5.02, 10, 10), true);
   assert.equal(sameRoute(5, 5.4, 10, 11), false);
 });
+
+import { resolveLeg, tripRate } from "../src/offer/offer-metrics.js";
+
+test("tripRate judges the whole trip, pickup included, against the threshold", () => {
+  const pickup = resolveLeg({ minutes: 2, miles: 0.5 }, null);
+  const destination = resolveLeg({ minutes: 4, miles: 1.2 }, null);
+  assert.deepEqual(tripRate(435, pickup, destination, 90), { pencePerMile: 256, good: true, estimated: false });
+  assert.equal(tripRate(153, pickup, destination, 90)?.good, true, "exactly the threshold is green");
+  assert.equal(tripRate(150, pickup, destination, 90)?.good, false);
+  assert.equal(tripRate(435, resolveLeg({ minutes: 2, miles: null }, null), destination, 90), null);
+  assert.equal(tripRate(435, resolveLeg({ minutes: 2, miles: null }, { minutes: 2, miles: 0.5 }), destination, 90)?.estimated, true);
+});

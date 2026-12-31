@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import { calculateRoute } from "../ported-map/lib/routing";
 import { displayPostcode, placeOfferLocation, straightLineMiles, type ResolvedPoint } from "./offer-location.js";
-import { avoidLanesLeg, formatPounds, laneLegText, legText, resolveLeg, totalLegText, type Leg } from "./offer-metrics.js";
+import { avoidLanesLeg, formatPounds, laneLegText, legText, resolveLeg, totalLegText, tripRate, type Leg } from "./offer-metrics.js";
 import { compareAvoidLanes, type LaneRoute } from "./offer-avoid-lanes.js";
 import { stopsFromPoints } from "./offer-ride-stops.js";
 import type { RideStops } from "./ride-plan.js";
@@ -15,9 +15,9 @@ import "./offer-on-map.css";
 const SOURCE = "live-offer-route";
 const CASING = "live-offer-route-casing";
 const LINE = "live-offer-route-line";
-const PADDING = { top: 250, bottom: 150, left: 110, right: 110 };
+const PADDING = { top: 270, bottom: 150, left: 110, right: 110 };
 /** With the clean screen the ride details sit at the very top, so the map can use more of the screen. */
-const COMPACT_PADDING = { top: 175, bottom: 90, left: 70, right: 70 };
+const COMPACT_PADDING = { top: 195, bottom: 90, left: 70, right: 70 };
 
 function pin(letter: string, tone: "pickup" | "destination", postcode: string | null) {
   const element = document.createElement("div");
@@ -81,12 +81,18 @@ function badges(offer: OfferSnapshot) {
   return list;
 }
 
+/** "6 min · 1.7 mi" on one line, or minutes above miles when the strip is narrow. */
+function LegValue({ text }: { text: string }) {
+  const [first, second] = text.split(" · ");
+  return <b><span>{first}</span>{second && <><i className="leg-dot"> · </i><span>{second}</span></>}</b>;
+}
+
 /**
  * Draws a live offer on the main map: route from pickup (A) to destination (B),
  * zoomed out with area names, plus small boxes for distance to A, trip and fare.
  * Hides itself after `displaySeconds` (null: stays until hidden, used for the JOB button).
  */
-export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, showPostcodes = true, compact = false, avoidLanes = false, onNavigate }: { map: maplibregl.Map; showPostcodes?: boolean; compact?: boolean; offer: OfferSnapshot; displaySeconds: number | null; onHide: () => void; car?: CarPosition | null; avoidLanes?: boolean; onNavigate?: (stops: RideStops) => void }) {
+export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, showPostcodes = true, compact = false, avoidLanes = false, goodRatePence = 90, onNavigate }: { goodRatePence?: number; map: maplibregl.Map; showPostcodes?: boolean; compact?: boolean; offer: OfferSnapshot; displaySeconds: number | null; onHide: () => void; car?: CarPosition | null; avoidLanes?: boolean; onNavigate?: (stops: RideStops) => void }) {
   const basePadding = compact ? COMPACT_PADDING : PADDING;
   const padding = avoidLanes ? { ...basePadding, top: basePadding.top + 52 } : basePadding;
   const [lanes, setLanes] = useState<{ state: "checking" | "done" | "failed"; pickup: LaneRoute | null; destination: LaneRoute | null }>({ state: "checking", pickup: null, destination: null });
@@ -231,6 +237,7 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
   const roughPoints = points ? ([["A", points.pickup], ["B", points.destination]] as const).filter(([, point]) => point?.precision === "district").map(([letter]) => letter) : [];
   const pickupShown = resolveLeg(pickupRead, toAEstimate);
   const destinationShown = resolveLeg(destinationRead, tripEstimate);
+  const rate = tripRate(offer.farePence, pickupShown, destinationShown, goodRatePence);
   const lanePickup = lanes.pickup ? avoidLanesLeg(pickupShown, lanes.pickup) : null;
   const laneDestination = lanes.destination ? avoidLanesLeg(destinationShown, lanes.destination) : null;
   const pickupPoint = points?.pickup ?? null;
@@ -244,11 +251,13 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
         </div>
       )}
       <div className="offer-onmap-boxes">
-        <div><small>Pickup</small><b>{legText(pickupRead, toAEstimate)}</b></div>
-        <div><small>Destination</small><b>{legText(destinationRead, tripEstimate)}</b></div>
-        <div className="total"><small>Trip</small><b>{totalLegText(pickupShown, destinationShown)}</b></div>
+        <div><small>Pickup</small><LegValue text={legText(pickupRead, toAEstimate)} /></div>
+        <div><small>Destination</small><LegValue text={legText(destinationRead, tripEstimate)} /></div>
+        <div className="total"><small>Trip</small><LegValue text={totalLegText(pickupShown, destinationShown)} /></div>
+        <div className={`rate${rate ? (rate.good ? " good" : " poor") : ""}`}><small>Per mile</small><b>{rate ? `${rate.estimated ? "≈ " : ""}${formatPounds(rate.pencePerMile)}` : "–"}</b></div>
         <div className="fare"><small>Fare</small><b>{formatPounds(offer.farePence)}</b></div>
         <button type="button" className="offer-onmap-hide" aria-label="Hide offer" onClick={() => onHideRef.current()}>×</button>
+        {displaySeconds !== null && <i className="offer-onmap-timer" style={{ animationDuration: `${Math.max(1, displaySeconds)}s` }} key={`${offer.id}-${displaySeconds}`} />}
       </div>
       {avoidLanes && (
         <div className="offer-onmap-lanes" aria-label="Avoiding narrow lanes">
@@ -275,7 +284,6 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
         {status.kind === "straight" && "Route unavailable · straight line"}
         {status.kind === "route" && approximateNote}
       </p>
-      {displaySeconds !== null && <i className="offer-onmap-timer" style={{ animationDuration: `${Math.max(1, displaySeconds)}s` }} key={`${offer.id}-${displaySeconds}`} />}
     </section>
   );
 }

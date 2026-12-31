@@ -192,6 +192,18 @@ export function SettingsPanel({ settings, offlinePack, packRadius, packProgress,
                 onChange={(event) => onBatchSettings({ offerDisplaySeconds: Number(event.target.value) })}
               />
             </label>
+            <label className="range-setting">
+              <span>Good ride from <b>£{(settings.goodRatePence / 100).toFixed(2)} per mile</b></span>
+              <input
+                type="range"
+                min="50"
+                max="200"
+                step="5"
+                value={settings.goodRatePence}
+                onChange={(event) => onBatchSettings({ goodRatePence: Number(event.target.value) })}
+              />
+            </label>
+            <p className="settings-note">Per mile is the fare divided by the whole trip, pickup included. At or above this it shows green, below it dark red.</p>
             <Toggle label="Postcodes beside A and B" checked={settings.offerPinPostcodes} onChange={(value) => onBatchSettings({ offerPinPostcodes: value })} />
             <Toggle label="Clean screen (Ride details button only)" checked={settings.cleanScreen} onChange={(value) => onBatchSettings({ cleanScreen: value })} />
             <p className="settings-note">While a ride is on the map, every other button hides. Press Ride details again to go back to the normal map.</p>

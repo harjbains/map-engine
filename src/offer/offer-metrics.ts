@@ -52,6 +52,18 @@ export function totalLegText(pickup: ResolvedLeg, destination: ResolvedLeg) {
   return text !== "–" && (pickup.estimated || destination.estimated) ? `≈ ${text}` : text;
 }
 
+/**
+ * Fare per mile over the whole trip as shown (pickup plus destination), in whole pence, and whether it
+ * reaches the driver's threshold. Null until both legs have miles.
+ */
+export function tripRate(farePence: number, pickup: ResolvedLeg, destination: ResolvedLeg, thresholdPence: number) {
+  if (pickup.miles === null || destination.miles === null) return null;
+  const miles = pickup.miles + destination.miles;
+  if (miles <= 0) return null;
+  const pencePerMile = Math.round(farePence / miles);
+  return { pencePerMile, good: pencePerMile >= thresholdPence, estimated: pickup.estimated || destination.estimated };
+}
+
 /** Our own router's fastest and lane-avoiding versions of one leg. */
 export type LaneComparison = {
   fastMinutes: number;

@@ -12,6 +12,14 @@ const MIN_ROAD_LABEL_ZOOM = 12.8;
 const JUNCTION_THRESHOLD_METRES = 32;
 const LABEL_SLICE_HALF_PX = 105;
 const MIN_RENDERABLE_LINE_PX = 115;
+/**
+ * MapLibre cuts each label's road slice at the tile edge plus this buffer, then centres the text on what is
+ * left. A slice longer than the buffer therefore slid ("walked") along the road, or showed twice, near tile
+ * edges. The buffer is wide and slices are capped well inside it (also after zooming in one level).
+ */
+const LABEL_TILE_BUFFER_PX = 512;
+const MAX_SLICE_HALF_TILE_PX = 240;
+const KEEP_MARGIN_PX = 24;
 
 export type ScreenPoint = { x: number; y: number };
 export type LabelAnchor = { lon: number; lat: number };
@@ -252,7 +260,7 @@ function interpolateAlongPolyline(
  * Near the end of a tile piece the short side is continued straight on; an off-centre slice made
  * labels slide along the road ("walk") whenever the zoom or the loaded tile pieces changed.
  */
-function sliceCenteredPolyline(poly: ProjectedPolyline, anchorDistPx: number, halfWindowPx = LABEL_SLICE_HALF_PX): [number, number][] {
+function sliceCenteredPolyline(poly: ProjectedPolyline, anchorDistPx: number, zoom: number, halfWindowPx = LABEL_SLICE_HALF_PX): [number, number][] {
   const n = poly.coords.length;
   const anchorPx = Math.max(0, Math.min(poly.totalPx, anchorDistPx));
   const halfPx = Math.max(MIN_RENDERABLE_LINE_PX / 2, Math.min(halfWindowPx, Math.max(anchorPx, poly.totalPx - anchorPx)));
@@ -276,7 +284,9 @@ function sliceCenteredPolyline(poly: ProjectedPolyline, anchorDistPx: number, ha
   const t = segPx > 0 ? Math.max(0, Math.min(1, (anchorPx - poly.cumPx[seg - 1]) / segPx)) : 0;
   const anchorM = cumM[seg - 1] + segM * t;
   const mPerPx = segPx > 0.5 && segM > 0 ? segM / segPx : totalM / poly.totalPx;
-  const halfM = halfPx * mPerPx;
+  // Map distances here are in degrees of latitude; one 512 px tile spans 360 * cosLat / 2^zoom of them.
+  const maxHalfM = MAX_SLICE_HALF_TILE_PX * (360 * cosLat) / (512 * 2 ** Math.floor(zoom));
+  const halfM = Math.min(halfPx * mPerPx, maxHalfM);
   const fromM = anchorM - halfM;
   const toM = anchorM + halfM;
 
@@ -436,6 +446,8 @@ export function planStreetLabels(input: PlanStreetLabelsInput): PlanStreetLabels
 
   const preset = getDensityPreset(density);
   const safeRect = safeViewportRect(viewportWidth, viewportHeight);
+  // A placed label may drift a little past the safe area before it moves, so one near the edge does not hop back and forth.
+  const keepRect: Rect = { left: safeRect.left - KEEP_MARGIN_PX, top: safeRect.top - KEEP_MARGIN_PX, right: safeRect.right + KEEP_MARGIN_PX, bottom: safeRect.bottom + KEEP_MARGIN_PX };
   const outerRect: Rect = { left: -40, top: -40, right: viewportWidth + 40, bottom: viewportHeight + 40 };
   const viewCenter: ScreenPoint = { x: viewportWidth * 0.5, y: viewportHeight * (vehiclePoint ? 0.44 : 0.5) };
 
@@ -541,6 +553,7 @@ export function planStreetLabels(input: PlanStreetLabelsInput): PlanStreetLabels
   type ScoredRoad = {
     group: RoadGroup;
     anchor: VisibleCandidateAnchor;
+    keptAnchor: LabelAnchor | null;
     isJunction: boolean;
     isJunctionAhead: boolean;
     tier: number;
@@ -614,13 +627,16 @@ export function planStreetLabels(input: PlanStreetLabelsInput): PlanStreetLabels
     // If previous anchor is STILL inside safeRect, keep it rock-steady;
     // if it moved off-view (outside safeRect), automatically reposition onto the best visible stretch!
     let chosenAnchor: VisibleCandidateAnchor | null = null;
+    let keptAnchor: LabelAnchor | null = null;
     const prev = previousAnchors.get(group.key);
     if (prev) {
       const prevScreen = project([prev.lon, prev.lat]);
-      if (insideRect(prevScreen, safeRect)) {
-        const sticky = closestPointOnVisibleAnchors(group.polylines, prevScreen, safeRect);
+      if (insideRect(prevScreen, keepRect)) {
+        const sticky = closestPointOnVisibleAnchors(group.polylines, prevScreen, keepRect);
         if (sticky && sticky.distPx <= 32) {
           chosenAnchor = sticky.candidate;
+          // Remember the original spot, not the re-snapped one, so tiny snaps cannot add up to a drift.
+          keptAnchor = prev;
         }
       }
     }
@@ -680,6 +696,7 @@ export function planStreetLabels(input: PlanStreetLabelsInput): PlanStreetLabels
     scored.push({
       group,
       anchor: chosenAnchor,
+      keptAnchor,
       isJunction,
       isJunctionAhead,
       tier,
@@ -710,7 +727,7 @@ export function planStreetLabels(input: PlanStreetLabelsInput): PlanStreetLabels
     if (tooClose) continue;
 
     accepted.push(item);
-    nextAnchors.set(item.group.key, { lon: item.anchor.coord[0], lat: item.anchor.coord[1] });
+    nextAnchors.set(item.group.key, item.keptAnchor ?? { lon: item.anchor.coord[0], lat: item.anchor.coord[1] });
   }
   // A street that lost its slot this time (too close to another label) keeps its old spot, so when
   // it comes back it reappears where it was instead of jumping to a new place along the road.
@@ -732,7 +749,7 @@ export function planStreetLabels(input: PlanStreetLabelsInput): PlanStreetLabels
     },
     geometry: {
       type: "LineString",
-      coordinates: sliceCenteredPolyline(item.anchor.poly, item.anchor.anchorDistPx),
+      coordinates: sliceCenteredPolyline(item.anchor.poly, item.anchor.anchorDistPx, zoom),
     },
   }));
 
@@ -742,7 +759,7 @@ export function planStreetLabels(input: PlanStreetLabelsInput): PlanStreetLabels
 export function ensureSmartRoadNameLayer(map: maplibregl.Map) {
   if (!map.isStyleLoaded()) return;
   if (!map.getSource(SMART_ROAD_NAME_SOURCE)) {
-    map.addSource(SMART_ROAD_NAME_SOURCE, { type: "geojson", data: EMPTY_COLLECTION as never });
+    map.addSource(SMART_ROAD_NAME_SOURCE, { type: "geojson", data: EMPTY_COLLECTION as never, buffer: LABEL_TILE_BUFFER_PX });
   }
   if (!map.getLayer(SMART_ROAD_NAME_LAYER)) {
     // Insert right before route-b so street names stay below route shields & place labels,

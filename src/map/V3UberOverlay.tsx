@@ -35,11 +35,14 @@ export function V3UberOverlay({ dashboard, preview, onSaveTodayEarnings, onSaveM
     }
   }, [openTrigger]);
 
+  /** The dashboard's ✕ or a tap outside: back to the map, and next time the dashboard opens on today. */
+  const closeAll = () => { setModal("closed"); onChangeDate?.(null); };
+
   return (
     <>
-      {modal !== "closed" && <div className="uber-modal-backdrop" role="presentation" onMouseDown={() => setModal("closed")}>
+      {modal !== "closed" && <div className="uber-modal-backdrop" role="presentation" onMouseDown={closeAll}>
         <section className="uber-modal" role="dialog" aria-modal="true" aria-label="Uber earnings dashboard" onMouseDown={(event) => event.stopPropagation()}>
-          {modal === "dashboard" && <TeslaUberDashboard dashboard={dashboard} preview={preview} darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} onClose={() => {setModal("closed"); onChangeDate?.(null);}} onUpdate={() => {setReturnTo("dashboard"); setModal("editor");}} onMileage={() => {setReturnTo("dashboard"); setModal("mileage");}} onPlan={() => setModal("plan")} onShifts={() => setModal("shifts")} onUpdateHistoricalDay={(date) => {onChangeDate?.(date);}} {...(onChangeDate ? {onChangeDate} : {})} />}
+          {modal === "dashboard" && <TeslaUberDashboard dashboard={dashboard} preview={preview} darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} onClose={closeAll} onUpdate={() => {setReturnTo("dashboard"); setModal("editor");}} onMileage={() => {setReturnTo("dashboard"); setModal("mileage");}} onPlan={() => setModal("plan")} onShifts={() => setModal("shifts")} onUpdateHistoricalDay={(date) => {onChangeDate?.(date);}} {...(onChangeDate ? {onChangeDate} : {})} />}
           {modal === "editor" && <DailyEarningsPanel 
             darkMode={darkMode} 
             key={dashboard.today} 
@@ -86,11 +89,11 @@ export function V3UberOverlay({ dashboard, preview, onSaveTodayEarnings, onSaveM
 
               const total = uberVal + boltVal;
               await onSaveTodayEarnings(total);
-              setModal("closed"); 
-              if (returnTo === "closed") onChangeDate?.(null); 
+              // Saving keeps the dashboard open, on the day just edited.
+              setModal("dashboard");
             }} 
           />}
-          {modal === "mileage" && <MileagePanel darkMode={darkMode} key={dashboard.today} dashboard={dashboard} onCancel={() => setModal(returnTo === "history" ? "history" : (returnTo === "closed" ? "closed" : "dashboard"))} onSave={async (miles) => { await onSaveMileage(miles); setModal("closed"); if (returnTo === "closed") onChangeDate?.(null); }} />}
+          {modal === "mileage" && <MileagePanel darkMode={darkMode} key={dashboard.today} dashboard={dashboard} onCancel={() => setModal(returnTo === "history" ? "history" : (returnTo === "closed" ? "closed" : "dashboard"))} onSave={async (miles) => { await onSaveMileage(miles); setModal("dashboard"); }} />}
           {modal === "shifts" && <ShiftHistoryPanel darkMode={darkMode} dashboard={dashboard} onUpdateShift={onUpdateShift} onDeleteShift={onDeleteShift} onClose={() => setModal("dashboard")} />}
           {modal === "plan" && <WeeklyPlanPanel dashboard={dashboard} onCancel={() => setModal("dashboard")} onSave={async (amTargets, pmTargets) => { await onSavePlan(amTargets, pmTargets); setModal("closed"); onChangeDate?.(null); }} />}
         </section>

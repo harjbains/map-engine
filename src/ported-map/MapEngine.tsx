@@ -20,7 +20,7 @@ import type { EarningsTransition } from "../uber/milestones";
 import { acceptRide, EMPTY_RIDE_PLAN, isPlanStop, loadRidePlan, pickedUp, RIDE_DESTINATION_SUFFIX, rideOnPosition, saveRidePlan, startRideNow, type RideAction, type RidePlan, type RideStops } from "../offer/ride-plan";
 import { offerRideStops } from "../offer/offer-ride-stops";
 import { acceptIsFresh, markAcceptHandled } from "../offer/accept-handled";
-import { DEFAULT_SETTINGS, DEFAULT_START, IS_BETA, ROUTE_TIMEOUT_MS, STORAGE_KEYS, normalizeMapInterface, normalizeStreetNameDensity, type ActiveRoute, type Destination, type DestinationFavourites, type InstallPromptEvent, type OfflinePack, type Settings, type VehicleFix } from "./map-engine/config";
+import { DEFAULT_SETTINGS, DEFAULT_START, IS_BETA, ROUTE_TIMEOUT_MS, STORAGE_KEYS, normalizeMapInterface, normalizeGoodRatePence, normalizeStreetNameDensity, type ActiveRoute, type Destination, type DestinationFavourites, type InstallPromptEvent, type OfflinePack, type Settings, type VehicleFix } from "./map-engine/config";
 import { bearingBetween, distanceFromRouteMetres, distanceKm, followZoomTarget, getAreaViewActive, headingDifference, liveRouteProgress, mapCentre, matchesRoadOfTravel, nearestLocality, nearestNamedRoad, positionVehicleMarker, roadFeatureLabel, subscribeAreaView, toggleAreaView, vehicleScreenOffset } from "./map-engine/map-navigation";
 import { applyTrafficSensitivity, collapseAttributionControl, ensureRouteLayers, ensureTrafficLayer, formatMiles, setAreaViewMode, setRouteData, setTrafficVisibility, trafficSensitivityThresholds, waitForMapStyle } from "./map-engine/map-routing-layers";
 import { applyMapTheme, getBrowserThemeColor, ROUTE_THEME_COLORS } from "./map-engine/map-theme";
@@ -298,6 +298,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
             ...parsed,
             mapInterface: normalizeMapInterface(parsed.mapInterface),
             streetNameDensity: normalizeStreetNameDensity(parsed.streetNameDensity),
+            goodRatePence: normalizeGoodRatePence(parsed.goodRatePence),
           } as Settings & { mapStyle?: unknown; atlasMode?: unknown; xmasTheme?: unknown };
           delete next.mapStyle;
           delete next.atlasMode;
@@ -1469,7 +1470,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       {settings.postcodeWatermark && <PostcodeWatermark latitude={fix?.latitude ?? null} longitude={fix?.longitude ?? null} hidden={Boolean(latestOffer && shownOfferId === latestOffer.id)} />}
       <div ref={vehicleElementRef} className="vehicle-map-marker" aria-label="Vehicle position" hidden={!fix} />
       {mapReady && mapRef.current && latestOffer && shownOfferId === latestOffer.id && (
-        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={offerPinned ? null : settings.offerDisplaySeconds} onHide={hideOffer} showPostcodes={settings.offerPinPostcodes} compact={settings.cleanScreen} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} avoidLanes={IS_BETA} onNavigate={IS_BETA ? navigateToPickup : undefined} />
+        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={offerPinned ? null : settings.offerDisplaySeconds} onHide={hideOffer} showPostcodes={settings.offerPinPostcodes} compact={settings.cleanScreen} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} avoidLanes={IS_BETA} goodRatePence={settings.goodRatePence} onNavigate={IS_BETA ? navigateToPickup : undefined} />
       )}
       <MapHeader
         darkMode={settings.darkMode}
