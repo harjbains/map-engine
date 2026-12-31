@@ -7,6 +7,7 @@ import { compareAvoidLanes, type LaneRoute } from "./offer-avoid-lanes.js";
 import { stopsFromPoints } from "./offer-ride-stops.js";
 import type { RideStops } from "./ride-plan.js";
 import type { OfferSnapshot } from "./types.js";
+import { ifAccepted, type DayLog } from "./day-earnings.js";
 import { setOfferPlaceNames } from "./offer-warmup.js";
 import { markOffer } from "./offer-timing.js";
 import "./offer-modal.css";
@@ -74,10 +75,10 @@ type Status = { kind: "locating" } | { kind: "route"; miles: number } | { kind: 
 type CarPosition = { latitude: number; longitude: number };
 
 
-function badges(offer: OfferSnapshot) {
+export function badges(offer: OfferSnapshot) {
   const list: string[] = [];
   if (offer.isReservation) list.push("RESERVATION");
-  if (offer.isMultiStop) list.push(offer.stopCount && offer.stopCount > 0 ? `${offer.stopCount} STOP${offer.stopCount === 1 ? "" : "S"}` : "MULTI-STOP");
+  if (offer.isMultiStop) list.push(offer.stopCount && offer.stopCount > 0 ? `${offer.stopCount} STOP${offer.stopCount === 1 ? "" : "S"}` : "MULTIPLE STOPS");
   return list;
 }
 
@@ -103,9 +104,9 @@ function LegValue({ text }: { text: string }) {
  * zoomed out with area names, plus small boxes for distance to A, trip and fare.
  * Hides itself after `displaySeconds` (null: stays until hidden, used for the JOB button).
  */
-export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, showPostcodes = true, compact = false, avoidLanes = false, goodRatePence = 90, onNavigate }: { goodRatePence?: number; map: maplibregl.Map; showPostcodes?: boolean; compact?: boolean; offer: OfferSnapshot; displaySeconds: number | null; onHide: () => void; car?: CarPosition | null; avoidLanes?: boolean; onNavigate?: (stops: RideStops) => void }) {
+export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, showPostcodes = true, compact = false, avoidLanes = false, goodRatePence = 90, dayLog = null, onNavigate }: { dayLog?: DayLog | null; goodRatePence?: number; map: maplibregl.Map; showPostcodes?: boolean; compact?: boolean; offer: OfferSnapshot; displaySeconds: number | null; onHide: () => void; car?: CarPosition | null; avoidLanes?: boolean; onNavigate?: (stops: RideStops) => void }) {
   const basePadding = compact ? COMPACT_PADDING : PADDING;
-  const padding = avoidLanes ? { ...basePadding, top: basePadding.top + 52 } : basePadding;
+  const padding = { ...basePadding, top: basePadding.top + (avoidLanes ? 52 : 0) + (badges(offer).length ? 40 : 0) + (dayLog ? 40 : 0) };
   const [lanes, setLanes] = useState<{ state: "checking" | "done" | "failed"; pickup: LaneRoute | null; destination: LaneRoute | null }>({ state: "checking", pickup: null, destination: null });
   const [status, setStatus] = useState<Status>({ kind: "locating" });
   const [tripEstimate, setTripEstimate] = useState<Leg | null>(null);
@@ -249,15 +250,17 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
   const pickupShown = shownLeg(pickupRead, toAEstimate);
   const destinationShown = shownLeg(destinationRead, tripEstimate);
   const rate = tripRate(offer.farePence, pickupShown, destinationShown, goodRatePence);
+  const rideMinutes = pickupShown.minutes !== null && destinationShown.minutes !== null ? pickupShown.minutes + destinationShown.minutes : null;
+  const day = dayLog ? ifAccepted(dayLog, offer, rideMinutes, offer.isDummy ? Date.now() : Date.parse(offer.capturedAt)) : null;
   const lanePickup = lanes.pickup ? avoidLanesLeg(pickupShown, lanes.pickup) : null;
   const laneDestination = lanes.destination ? avoidLanesLeg(destinationShown, lanes.destination) : null;
   const pickupPoint = points?.pickup ?? null;
   const approximateNote = roughPoints.length ? `${roughPoints.join(" and ")} approximate (no full postcode on the card)` : null;
 
   return (
-    <section className="offer-onmap" aria-label="Live offer" role="status">
+    <section className={`offer-onmap${warnings.length ? " has-warning" : ""}`} aria-label="Live offer" role="status">
       {warnings.length > 0 && (
-        <div className="offer-onmap-warnings">
+        <div className="offer-onmap-warnings" role="alert">
           {warnings.map((label) => <strong key={label}>⚠ {label}</strong>)}
         </div>
       )}
@@ -270,6 +273,13 @@ export function OfferOnMap({ map, offer, displaySeconds, onHide, car = null, sho
         <button type="button" className="offer-onmap-hide" aria-label="Hide offer" onClick={() => onHideRef.current()}>×</button>
         {displaySeconds !== null && <i className="offer-onmap-timer" style={{ animationDuration: `${Math.max(1, displaySeconds)}s` }} key={`${offer.id}-${displaySeconds}`} />}
       </div>
+      {day && (
+        <div className="offer-onmap-day">
+          <small>If accepted</small>
+          <span>Today <b>{formatPounds(day.totalPence)}</b></span>
+          <span>Per hour <b>{day.pencePerHour === null ? "–" : formatPounds(day.pencePerHour)}</b></span>
+        </div>
+      )}
       {avoidLanes && (
         <div className="offer-onmap-lanes" aria-label="Avoiding narrow lanes">
           <small>Avoid lanes</small>

@@ -119,6 +119,8 @@ export type Settings = {
   offerPinPostcodes: boolean;
   /** Rides at or above this many pence per mile (pickup + trip) show green, below it dark red. */
   goodRatePence: number;
+  /** On each ride: today's total and pounds per hour if it is accepted. */
+  offerDayTotals: boolean;
   /** Driving screen shows only the map and a wide JOB button; hold JOB to show the other controls. */
   cleanScreen: boolean;
 };
@@ -176,6 +178,7 @@ export const DEFAULT_SETTINGS: Settings = {
   offerDisplaySeconds: 20,
   offerPinPostcodes: true,
   goodRatePence: 90,
+  offerDayTotals: true,
   cleanScreen: true,
 };
 
@@ -188,7 +191,7 @@ export const STORAGE_KEYS = {
   locationGranted: "map-engine-location-granted-v1",
 } as const;
 
-export const APP_VERSION = "v3.10.1";
+export const APP_VERSION = "v3.11.0";
 /** Which copy of the site this is: Current at the site base (/ on Cloudflare, /map-engine/ on GitHub Pages), Beta at <base>beta/. */
 export const BUILD_CHANNEL: "current" | "beta" = typeof __BUILD_CHANNEL__ !== "undefined" && __BUILD_CHANNEL__ === "beta" ? "beta" : "current";
 export const IS_BETA = BUILD_CHANNEL === "beta";

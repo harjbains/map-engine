@@ -2,8 +2,17 @@
 .offer-onmap{position:absolute;z-index:20;top:84px;left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:6px;pointer-events:none;width:calc(100% - 140px);container-type:inline-size}
 .offer-onmap>*{pointer-events:auto}
 .offer-onmap-warnings{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.offer-onmap-warnings strong{padding:6px 14px;border:2px solid #fff;border-radius:10px;background:#e11d48;color:#fff;font:900 clamp(18px,2vw,24px) system-ui;letter-spacing:.06em;box-shadow:0 4px 18px #0008;animation:offer-warn 1s ease-in-out 3}
-@keyframes offer-warn{50%{background:#f59e0b}}
+.offer-onmap-warnings strong{padding:8px 24px;border:3px solid #fff;border-radius:12px;background:#e11d48;color:#fff;font:900 clamp(28px,3vw,36px)/1.15 system-ui;letter-spacing:.05em;white-space:nowrap;box-shadow:0 4px 22px #000a;animation:offer-warn 1s ease-in-out infinite}
+.offer-onmap.has-warning .offer-onmap-boxes{border:3px solid #e11d48}
+/* Running total and pounds per hour if this ride is accepted; muted like the fare, as passengers can see. */
+.offer-onmap-day{display:flex;align-items:baseline;gap:18px;padding:6px 16px;border:1px solid #145475;border-radius:12px;background:rgba(3,19,29,.88);color:#7fa5b6;font:700 16px system-ui;white-space:nowrap;box-shadow:0 6px 24px #0007}
+.offer-onmap-day small{color:#8cd9ff;font:800 14px system-ui;letter-spacing:.06em;text-transform:uppercase}
+.offer-onmap-day b{color:#b9d6e2;font:800 24px/1.15 system-ui}
+/* Stays on the map after accepting a reservation or multi-stop ride, until tapped. */
+.accepted-warning{position:absolute;z-index:31;top:180px;left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:2px;max-width:calc(100% - 160px);padding:10px 26px;border:3px solid #fff;border-radius:14px;background:#e11d48;color:#fff;font:900 clamp(26px,2.8vw,34px)/1.15 system-ui;letter-spacing:.04em;cursor:pointer;box-shadow:0 6px 28px #000a;animation:offer-warn 1s ease-in-out 10}
+.accepted-warning small{font:700 14px system-ui;letter-spacing:.02em}
+.drive-shell.clean-screen .accepted-warning{display:none}
+@keyframes offer-warn{50%{background:#7f0d2b}}
 .offer-onmap-boxes{position:relative;display:flex;align-items:stretch;gap:6px;padding:6px;border:1px solid #145475;border-radius:12px;background:rgba(3,19,29,.88);box-shadow:0 6px 24px #0007}
 .offer-onmap-boxes>div{display:grid;gap:1px;align-content:center;padding:4px 12px;border-radius:8px;background:#071f2d;color:#e0f6ff;text-align:center}
 .offer-onmap-boxes small{color:#8cd9ff;font:800 14px system-ui;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}

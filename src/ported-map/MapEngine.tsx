@@ -36,8 +36,9 @@ import type { RouteOptionEntry } from "./lib/route-graph";
 import type { RouteProfile } from "./lib/route-engine-core";
 import { styleJsonUrl } from "./lib/mapbox-client";
 import { ensureOfferPlaceLayer, prefetchOfferTiles, setOfferPlaceNames, warmOfferServices } from "../offer/offer-warmup";
-import { OfferOnMap } from "../offer/OfferOnMap.js";
+import { badges, OfferOnMap } from "../offer/OfferOnMap.js";
 import type { OfferSnapshot } from "../offer/types.js";
+import type { DayLog } from "../offer/day-earnings.js";
 import { mapResourceUrl } from "./lib/map-resource-url";
 
 /** Beta: within this distance of A the ride route switches to B. */
@@ -66,7 +67,9 @@ const MAX_ACCEPTED_ACCURACY_METRES = 160;
 const AUTO_RECENTER_IDLE_MS = 8_000;
 const GPS_STALE_WATCHDOG_MS = 10_000;
 
-export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onSaveMileage, onSavePlan, onLoadHistory, onChangeDate, onSignOut, onStartShift, onEndShift, onUpdateShift, onDeleteShift, transition, latestOffer = null, latestOfferIsNew = true }: {
+export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onSaveMileage, onSavePlan, onLoadHistory, onChangeDate, onSignOut, onStartShift, onEndShift, onUpdateShift, onDeleteShift, transition, latestOffer = null, latestOfferIsNew = true, dayLog = null }: {
+  /** Today's offers and saved earnings, for the running total on each ride. */
+  dayLog?: DayLog | null;
   dashboard: UberDashboard | null; preview: boolean;
   /** Newest live offer from UberIntel (or the ?offer=demo dummy). Shown on the map when it arrives. */
   latestOffer?: OfferSnapshot | null;
@@ -1426,6 +1429,16 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [latestOffer?.id, latestAcceptedAt]);
+  // An accepted reservation or multi-stop ride keeps a warning on the map until it is tapped.
+  const [acceptedWarning, setAcceptedWarning] = useState<string | null>(null);
+  const dismissedWarningRef = useRef<string | null>(null);
+  const latestWarning = latestOffer ? badges(latestOffer).join(" + ") : "";
+  useEffect(() => {
+    if (!latestOffer || !latestAcceptedAt || !latestWarning || dismissedWarningRef.current === latestOffer.id) return;
+    if (Date.now() - Date.parse(latestAcceptedAt) > 10 * 60_000) return;
+    setAcceptedWarning(latestWarning);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestOffer?.id, latestAcceptedAt, latestWarning]);
   useEffect(() => {
     if (!acceptNote) return;
     const timer = window.setTimeout(() => setAcceptNote(null), 8_000);
@@ -1470,7 +1483,7 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       {settings.postcodeWatermark && <PostcodeWatermark latitude={fix?.latitude ?? null} longitude={fix?.longitude ?? null} hidden={Boolean(latestOffer && shownOfferId === latestOffer.id)} />}
       <div ref={vehicleElementRef} className="vehicle-map-marker" aria-label="Vehicle position" hidden={!fix} />
       {mapReady && mapRef.current && latestOffer && shownOfferId === latestOffer.id && (
-        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={offerPinned ? null : settings.offerDisplaySeconds} onHide={hideOffer} showPostcodes={settings.offerPinPostcodes} compact={settings.cleanScreen} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} avoidLanes={IS_BETA} goodRatePence={settings.goodRatePence} onNavigate={IS_BETA ? navigateToPickup : undefined} />
+        <OfferOnMap map={mapRef.current} offer={latestOffer} displaySeconds={offerPinned ? null : settings.offerDisplaySeconds} onHide={hideOffer} showPostcodes={settings.offerPinPostcodes} compact={settings.cleanScreen} car={fix ? { latitude: fix.latitude, longitude: fix.longitude } : null} avoidLanes={IS_BETA} goodRatePence={settings.goodRatePence} dayLog={settings.offerDayTotals ? dayLog : null} onNavigate={IS_BETA ? navigateToPickup : undefined} />
       )}
       <MapHeader
         darkMode={settings.darkMode}
@@ -1563,6 +1576,12 @@ export default function MapEngine({ dashboard, preview, onSaveTodayEarnings, onS
       )}
 
       {mapMessage && <div className="map-alert" role="status">{mapMessage}</div>}
+      {acceptedWarning && (
+        <button type="button" className="accepted-warning" role="alert" onClick={() => { dismissedWarningRef.current = latestOffer?.id ?? null; setAcceptedWarning(null); }}>
+          <span>⚠ {acceptedWarning}</span>
+          <small>Ride accepted · tap to clear</small>
+        </button>
+      )}
       {IS_BETA && acceptNote && (
         <div className="ride-accept-note" role="status">
           <span>{acceptNote}</span>
